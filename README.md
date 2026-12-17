@@ -2,6 +2,8 @@
 
 **Smarter calls on Indian bank stocks.** A Financial Analytics project by Group 6, NMIMS Bangalore, mentored by Dr. Neha Chhabra Roy.
 
+**Live app: https://banklens-india.streamlit.app**
+
 BankLens analyses every bank listed on the NSE, with live prices from Yahoo Finance: 41 banks, including private, government, small finance and payments banks. Pick any 2 to 20 of them in the sidebar, or use a quick pick such as "Government banks". Pages that draw one coloured line per bank show 6 at a time and let you choose which, because six colours is the most that stay easy to tell apart. The app starts with the four banks our group studied: YES Bank, Federal Bank, Kotak Mahindra Bank and IndusInd Bank.
 
 The Welcome page is an interactive website, written in HTML, CSS and JavaScript in `web/` and fed with live numbers from Python:
