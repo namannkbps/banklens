@@ -47,6 +47,8 @@ def market_summary(last_day, rf):
     for bank in names:
         price = close[bank].dropna()
         daily = price.pct_change().dropna()
+        year = price.tail(252)
+        vol = raw["Volume"][bank].reindex(price.index).fillna(0) if "Volume" in raw else None
         one, five = (core.performance(core.last_years(daily, y), rf) for y in (1, 5))
         good = int(one["Yearly return"] > rf) + int(five["Yearly return"] > rf)
         banks.append({
@@ -55,6 +57,10 @@ def market_summary(last_day, rf):
             "r1": float(one["Yearly return"]), "r5": float(five["Yearly return"]),
             "v1": float(one["Yearly risk"]), "v5": float(five["Yearly risk"]), "f5": float(five["Worst fall"]),
             "rt": ["Weak", "Mixed", "Strong"][good],
+            # The last trading day: traded value (₹ crore), the last 5 days, and where it sits in its 52-week range
+            "tv": round(float(price.iloc[-1] * vol.iloc[-1]) / 1e7, 1) if vol is not None else None,
+            "c5": float(price.iloc[-1] / price.iloc[-6] - 1) if len(price) > 5 else None,
+            "hi": round(float(year.max()), 2), "lo": round(float(year.min()), 2),
             "y": round((price.index[-1] - max(price.index[0], price.index[-1] - pd.DateOffset(years=5))).days / 365.25, 1),
         })
     closes = close[names]
@@ -64,7 +70,8 @@ def market_summary(last_day, rf):
         weekly.loc[closes.index[-1]] = closes.iloc[-1]
     daily = core.last_years(closes, 1)
     pack = lambda table: {"d": [f"{d:%d %b %Y}" for d in table.index], "p": {b: _round(table[b]) for b in names}}
-    return {"banks": banks, "wk": pack(weekly), "dy": pack(daily), "asof": f"{closes.index[-1]:%d %B %Y}"}
+    return {"banks": banks, "wk": pack(weekly), "dy": pack(daily), "asof": f"{closes.index[-1]:%d %B %Y}",
+            "day": f"{closes.index[-1]:%A, %d %B %Y}", "prev": f"{closes.index[-2]:%A, %d %B}"}
 
 
 # The left-hand menu: the same five steps and pages as the app's own menu

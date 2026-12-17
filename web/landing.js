@@ -36,6 +36,59 @@ export default function (component) {
     "Forecasting": "chart", "Machine Learning": "spark", "Portfolio": "coins", "Algo Trading": "chart",
     "Calculator": "coins", "Final Verdict": "route" };
 
+  // The last trading day: the best bank, the top risers and fallers, and how the whole market did
+  function moversBlock() {
+    const live = D.banks.filter((b) => b.c != null && !isNaN(b.c));
+    if (live.length < 3) return "";
+    const byDay = [...live].sort((a, b) => b.c - a.c), best = byDay[0];
+    const up = live.filter((b) => b.c > 0.0005).length, down = live.filter((b) => b.c < -0.0005).length, flat = live.length - up - down;
+    const avg = live.reduce((t, b) => t + b.c, 0) / live.length;
+    const cls = (x) => (x >= 0 ? "up" : "down");
+    const go = (b) => `data-go="${esc(D.profile)}" data-bank="${esc(b.n)}"`;
+    const row = (b, i) => `<a class="mvrow" ${go(b)}><span class="mvrk">${i + 1}</span><div><b>${esc(b.n)}</b><span>${inr2(b.p)}</span></div><em class="${cls(b.c)}">${pct(b.c, 2, true)}</em></a>`;
+    const losers = byDay.slice(-5).reverse();
+    const traded = live.filter((b) => b.tv != null).sort((a, b) => b.tv - a.tv)[0];
+    const week = live.filter((b) => b.c5 != null).sort((a, b) => b.c5 - a.c5)[0];
+    const nearHigh = live.filter((b) => b.hi).sort((a, b) => b.p / b.hi - a.p / a.hi)[0];
+    const s = best.s || [], W = 320, H = 86, line = sparkPath(s, W, H, 4);
+    const chip = (label, b, value) => b ? `<a class="mvchip" ${go(b)}><span>${label}</span><b>${esc(b.n)}</b><em>${value}</em></a>` : "";
+    return `<section class="block movers" id="ft-movers"><div class="wrap">
+    <div class="head" data-reveal><div><div class="kick">Last trading day · ${esc(D.day || D.asof)}</div>
+      <h2>${esc(best.n)} <span class="it">${best.c > 0 ? "led the day." : "held up best."}</span></h2></div>
+      <p>How all ${live.length} listed banks closed on the last day the NSE was open, against ${esc(D.prev || "the day before")}. On a weekend or a market holiday, this shows the last day that traded. ${isTouch ? "Tap" : "Click"} any bank for its full profile.</p></div>
+    <div class="mv" data-reveal>
+      <a class="mvbest" ${go(best)}>
+        <div class="mvtag">${ICON.spark}Best performer</div>
+        <div class="mvname"><b>${esc(best.n)}</b><span>NSE: ${esc(best.t || "")} · ${esc(best.g)}</span></div>
+        <div class="mvbig ${cls(best.c)}">${pct(best.c, 2, true)}</div>
+        <div class="mvprice">${inr2(best.p)} <span>closing price</span></div>
+        ${line ? `<svg class="mvspark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="mvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7ff3f" stop-opacity=".28"/><stop offset="1" stop-color="#d7ff3f" stop-opacity="0"/></linearGradient></defs>
+          <path d="${line}L${W - 4},${H}L4,${H}Z" fill="url(#mvg)"/><path class="draw" d="${line}" fill="none" stroke="#d7ff3f" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+          <div class="mvaxis"><span>60 trading days ago</span><span>Last close</span></div>` : ""}
+        <div class="mvfacts"><span>5 days<b class="${cls(best.c5 || 0)}">${pct(best.c5, 1, true)}</b></span><span>1 year<b class="${cls(best.r1)}">${pct(best.r1, 1, true)}</b></span>
+          ${best.hi ? `<span>52-week range<b>${inr2(best.lo)} – ${inr2(best.hi)}</b></span>` : ""}</div>
+        <span class="mvopen">Open the full profile ${ICON.arrow}</span>
+      </a>
+      <div class="mvside">
+        <div class="mvcard mvbreadth">
+          <div class="mvbt"><b class="up">${up} rose</b><b class="down">${down} fell</b>${flat ? `<b>${flat} flat</b>` : ""}</div>
+          <div class="mvbar"><i class="up" style="flex:${up}"></i>${flat ? `<i class="flat" style="flex:${flat}"></i>` : ""}<i class="down" style="flex:${down}"></i></div>
+          <div class="mvavg">The average bank moved <b class="${cls(avg)}">${pct(avg, 2, true)}</b>. ${up > down ? "More banks rose than fell." : up < down ? "More banks fell than rose." : "Risers and fallers were even."}</div>
+        </div>
+        <div class="mvlists">
+          <div class="mvcard"><h6>${ICON.chart}Top gainers</h6>${byDay.slice(0, 5).map(row).join("")}</div>
+          <div class="mvcard"><h6 class="mvlose">${ICON.chart}Top losers</h6>${losers.map(row).join("")}</div>
+        </div>
+        <div class="mvchips">
+          ${chip("Most traded", traded, traded ? `₹${traded.tv.toLocaleString("en-IN")} cr` : "")}
+          ${chip("Best over 5 days", week, week ? pct(week.c5, 1, true) : "")}
+          ${chip("Closest to its 52-week high", nearHigh, nearHigh ? (nearHigh.p >= nearHigh.hi ? "At the high" : pct(nearHigh.p / nearHigh.hi - 1, 1, true)) : "")}
+        </div>
+      </div>
+    </div>
+  </div></section>`;
+  }
+
   function teamBlock() {
     const T = D.team || {}, people = T.members || [];
     if (!people.length) return "";
@@ -159,6 +212,8 @@ export default function (component) {
 
   <div class="ticker"><div class="track">${tickerItems}${tickerItems}</div></div>
 
+  ${moversBlock()}
+
   <section class="block" id="ft-universe"><div class="wrap">
     <div class="head" data-reveal><div><div class="kick">The bank universe</div>
       <h2>Every listed bank, <span class="it">one</span> map.</h2></div>
@@ -257,6 +312,7 @@ export default function (component) {
       <button class="smclose" type="button" aria-label="Close the menu">${ICON.x}</button></div>
     <div class="smbody">
       <a class="smhome" href="#ft-top">${ICON.home}<div><b>Home</b><span>This page: every bank, live</span></div></a>
+      <a class="smhome" href="#ft-movers">${ICON.spark}<div><b>Last trading day</b><span>Best bank, top risers and fallers</span></div></a>
       ${(D.menu || []).map((g, gi) => `<div class="smgroup" style="--i:${gi}"><h6>${esc(g.s)}</h6>
         ${g.pages.map((p) => `<a class="smlink" data-go="${esc(p.p)}">${ICON[PAGE_ICON[p.t] || "chart"]}<div><b>${esc(p.t)}</b><span>${esc(p.x)}</span></div></a>`).join("")}</div>`).join("")}
     </div>
@@ -767,7 +823,7 @@ export default function (component) {
   on(sideTab, "click", (e) => { e.preventDefault(); setMenu(!root.classList.contains("menu-open")); });
   on($(".sidescrim"), "click", () => setMenu(false));
   on($(".smclose"), "click", (e) => { e.preventDefault(); setMenu(false); });
-  on($(".smhome"), "click", () => setMenu(false));
+  $$(".smhome").forEach((a) => on(a, "click", () => setMenu(false)));
   on(document, "keydown", (e) => { if (e.key === "Escape" && root.classList.contains("menu-open")) setMenu(false); });
   // The phone's Search tab: back to the top and straight into the search box
   on($(".tabbar .tsearch"), "click", (e) => {
