@@ -40,5 +40,6 @@ body:has(.ft) #ft-topsearch {display: none}
 /* Phones: the open box and its list span the screen, inside its edges */
 @media (max-width: 640px) {
   #ft-topsearch.wide .ts-field {position: fixed; left: 12px; right: 12px; top: 12px; transform: none; width: auto}
-  #ft-topsearch .ts-list {position: fixed; left: 12px; right: 12px; top: 60px; width: auto}
+  #ft-topsearch .ts-list {position: fixed; left: 12px; right: 12px; top: 60px; width: auto;
+    max-height: calc(var(--ft-vvh, 100dvh) - 76px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch}
 }

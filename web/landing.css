@@ -565,3 +565,19 @@ body:has(.ft) [data-testid="stElementContainer"]:has(.ft) {animation: none !impo
 @media (max-width: 1000px) {.ft .team .tgrid {grid-template-columns: repeat(2, minmax(0, 1fr))}}
 .ft.phone .team {margin-top: 80px}
 .ft.phone .team .tgrid {grid-template-columns: 1fr}
+
+/* ---------- phone: search opens as a full-screen panel ---------- */
+.ft .sclose {display: none}
+.ft.phone .bsearch.sheet {position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100vh); z-index: 300;
+  margin: 0; border-radius: 0; border: 0; background: #070a1f; padding: 14px 14px 0;
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: 50px 1fr; column-gap: 10px; align-items: center}
+.ft.phone .bsearch.sheet > svg {grid-row: 1; margin-left: 12px}
+.ft.phone .bsearch.sheet input {grid-row: 1; height: 50px; border-bottom: 1px solid var(--line2)}
+.ft.phone .bsearch.sheet kbd {display: none}
+.ft.phone .bsearch.sheet .sclose {display: block; grid-row: 1; color: var(--lime); font-weight: 600; font-size: .95rem; padding: 10px 6px}
+.ft.phone .bsearch.sheet .sugg {grid-column: 1 / -1; grid-row: 2; align-self: stretch; position: static; display: block;
+  max-height: none; height: 100%; margin-top: 10px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  padding: 0 0 20px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; animation: none}
+.ft.phone .bsearch.sheet .sg {padding: 12px 8px; border-bottom: 1px solid var(--line)}
+.ft.phone .bsearch.sheet .sgadd {width: 34px; height: 34px}
+.ft.searching .tabbar, .ft.searching .fab, .ft.searching .nav, .ft.searching .scrollcue, .ft.searching .progress {display: none !important}

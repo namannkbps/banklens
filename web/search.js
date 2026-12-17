@@ -13,6 +13,12 @@ export default function (component) {
     if (want !== S.view) { S.view = want; S.send("screen", { w: innerWidth, at: Date.now() }); }
   };
   S.check();
+  // The visible height (it shrinks when the phone keyboard opens), so the list never runs under the keyboard
+  if (!S.vv && window.visualViewport) {
+    S.vv = true;
+    const fit = () => document.documentElement.style.setProperty("--ft-vvh", `${visualViewport.height}px`);
+    visualViewport.addEventListener("resize", fit); fit();
+  }
   if (S.box && document.body.contains(S.box)) { S.place(); return; }
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

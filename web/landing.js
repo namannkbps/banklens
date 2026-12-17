@@ -134,7 +134,7 @@ export default function (component) {
       <span class="links">
         <a href="#ft-universe">Universe</a><a href="#ft-dash">Dashboard</a><a href="#ft-journey">Journey</a><a href="#ft-grow">Grow</a>
       </span>
-      <div class="bsearch nav-s" role="search">${ICON.search}<input placeholder="Search a bank" aria-label="Search any Indian bank" autocomplete="off" spellcheck="false"><kbd>/</kbd><div class="sugg" role="listbox"></div></div>
+      <div class="bsearch nav-s" role="search">${ICON.search}<input placeholder="Search a bank" aria-label="Search any Indian bank" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
       <a class="cta mag" data-go="${esc(steps[0].pages[0].p)}">Start analysing <span class="dot">${ICON.arrow}</span></a>
     </nav>
   </div></header>
@@ -149,7 +149,7 @@ export default function (component) {
       </div>
       <div class="side fade" style="transition-delay:.7s">
         <p>Search any listed Indian bank for a full profile, or pick a few to compare, stress-test, forecast and build into a portfolio. Live from Yahoo Finance and the RBI.</p>
-        <div class="bsearch hero-s" role="search">${ICON.search}<input placeholder="Search any bank, like HDFC or SBI" aria-label="Search any Indian bank" autocomplete="off" spellcheck="false"><kbd>/</kbd><div class="sugg" role="listbox"></div></div>
+        <div class="bsearch hero-s" role="search">${ICON.search}<input placeholder="Search any bank, like HDFC or SBI" aria-label="Search any Indian bank" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
         <div class="btns"><a class="cta mag" href="#ft-universe">Compare banks <span class="dot">${ICON.arrow}</span></a>
           <a class="ghost" href="#ft-dash">Market overview</a></div>
       </div>
@@ -297,7 +297,17 @@ export default function (component) {
       if (n.includes(q) || abbr(b.n).startsWith(q)) return 3;
       return 9;
     };
-    return D.banks.map((b) => [score(b), b]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0]).map(([, b]) => b).slice(0, 7);
+    return D.banks.map((b) => [score(b), b]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0]).map(([, b]) => b).slice(0, phone ? 25 : 7);
+  }
+  // The visible part of the screen (it shrinks when the phone keyboard opens)
+  const fitSheet = () => {
+    const vv = window.visualViewport;
+    root.style.setProperty("--vvh", `${vv ? vv.height : innerHeight}px`);
+    root.style.setProperty("--vvt", `${vv ? vv.offsetTop : 0}px`);
+  };
+  if (window.visualViewport) {
+    on(window.visualViewport, "resize", fitSheet);
+    on(window.visualViewport, "scroll", fitSheet);
   }
   const openBank = (name) => { toast(`Opening ${name}`); send({ go: D.profile, bank: name }); };
   $$(".bsearch").forEach((box) => {
@@ -313,8 +323,16 @@ export default function (component) {
         || `<div class="sh">No listed bank matches "${esc(input.value)}"</div>`);
       box.classList.add("open");
     };
-    on(input, "focus", () => { active = 0; draw(); });
-    on(input, "input", () => { active = 0; draw(); });
+    // On a phone the list opens as a full-screen panel above the keyboard, so it has room to scroll
+    const sheet = (open) => {
+      if (!phone) return;
+      box.classList.toggle("sheet", open);
+      root.classList.toggle("searching", open);
+      if (open) fitSheet();
+    };
+    on(input, "focus", () => { active = 0; draw(); sheet(true); });
+    on(box.querySelector(".sclose"), "click", (e) => { e.preventDefault(); input.value = ""; input.blur(); box.classList.remove("open"); sheet(false); });
+    on(input, "input", () => { active = 0; draw(); sheet(true); });
     on(input, "keydown", (e) => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : -1) + found.length) % Math.max(found.length, 1); draw();
@@ -328,7 +346,7 @@ export default function (component) {
       const row = e.target.closest(".sg");
       if (row) openBank(found[+row.dataset.i].n);
     });
-    on(input, "blur", () => setTimeout(() => box.classList.remove("open"), 120));
+    on(input, "blur", () => setTimeout(() => { box.classList.remove("open"); sheet(false); }, 120));
   });
   on(document, "keydown", (e) => {
     if (e.key !== "/" || /input|textarea|select/i.test(document.activeElement?.tagName || "")) return;
