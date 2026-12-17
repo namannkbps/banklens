@@ -88,7 +88,7 @@ The wording lives in `ui.TERMS` (and `ui.RULES` for the trading rules), so it is
 | Risk-free rate | RBI home page: 91-day T-bill cut-off yield by default (every 3 hours) | `data/rates_snapshot.json` |
 | German Credit borrowers | UCI Machine Learning Repository (daily) | `data/german_credit.csv` |
 
-The home page also shows the **last trading day**: the best-performing bank with its chart, the top 5 gainers and losers, how many banks rose or fell, and the most traded bank, the best over 5 days and the one closest to its 52-week high. A **Menu** tab on the left edge slides out all five steps and their pages.
+The home page also shows the **last trading day**: the best-performing bank with its chart, the top 5 gainers and losers, how many banks rose or fell, and the most traded bank, the best over 5 days and the one closest to its 52-week high. A **Start here** section says what BankLens is and is not, and the three moves to use it. A **Menu** tab on the left edge is the one place that lists all five steps and their pages; each step on the home page opens the Menu at that step.
 
 Search any bank from the home page, or type into the search box in the top bar of any page, for a one-page profile. Nothing is pre-picked: until a visitor chooses banks, pages show the four largest as a marked example. The setup line at the top of each page shows a green dot when the numbers are live; each page's closing card links to its sources. Banks, period, rate and offline mode are under **Change setup**.
 

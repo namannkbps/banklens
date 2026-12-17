@@ -84,7 +84,7 @@ def _menu():
         name = SHORT.get(section, section)
         if not groups or groups[-1]["s"] != name:
             groups.append({"s": name, "pages": []})
-        groups[-1]["pages"].append({"t": title, "p": path, "x": text})
+        groups[-1]["pages"].append({"t": title, "p": path, "x": text, "m": PLAIN.get(title, "")})
     return groups
 
 

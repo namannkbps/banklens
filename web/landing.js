@@ -36,6 +36,37 @@ export default function (component) {
     "Forecasting": "chart", "Machine Learning": "spark", "Portfolio": "coins", "Algo Trading": "chart",
     "Calculator": "coins", "Final Verdict": "route" };
 
+  // Start here: what the site is, what it is not, and the three moves to use it
+  function howBlock() {
+    const verdict = (D.pages[D.pages.length - 1] || {}).p || "";
+    const move = (n, title, text, button) => `<div class="howcard"><span class="hown">${n}</span><h3>${title}</h3><p>${text}</p>${button}</div>`;
+    const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+    return `<section class="block how" id="ft-how"><div class="wrap">
+    <div class="head" data-reveal><div><div class="kick">Start here</div><h2>What BankLens <span class="it">does.</span></h2></div>
+      <p>BankLens helps you study the shares of India's listed banks before you invest: find the strong ones, see how risky they are, and test a plan with your own money. Three moves get you there.</p></div>
+    <div class="howsteps" data-reveal>
+      ${move("01", "Pick your banks", `Search any bank by name, or ${isTouch ? "tap" : "click"} dots on the bank map. Pick 2 to ${MOST} to compare, or open one bank for its full profile.`,
+        `<a class="howgo" href="#ft-universe">Pick banks ${ICON.arrow}</a>`)}
+      ${move("02", "Follow the five steps", "Meet the banks, see how they move together, look ahead, invest, then decide. Every page sits in the <b>Menu</b> on the left, in that order.",
+        `<a class="howgo" data-menu="0">Open the Menu ${ICON.arrow}</a>`)}
+      ${move("03", "Make your call", "The last step turns everything into your own mix of banks and a report you can download.",
+        `<a class="howgo" data-go="${esc(verdict)}">See the Final Verdict ${ICON.arrow}</a>`)}
+    </div>
+    <div class="isnt" data-reveal>
+      <div class="isbox yes"><h6>${tick}What it is</h6><ul>
+        <li>A free study tool for all ${D.banks.length} NSE-listed Indian banks</li>
+        <li>Share prices from Yahoo Finance and the risk-free rate from the RBI, refreshed through the day</li>
+        <li>Real methods (GARCH, VAR, ARIMA, random forests, the Sharpe ratio), each explained in plain words</li>
+        <li>A student project: MBA Financial Analytics, NMIMS Bangalore</li></ul></div>
+      <div class="isbox no"><h6>${ICON.x}What it is not</h6><ul>
+        <li>Not investment advice. Past returns and model forecasts can be wrong</li>
+        <li>Not a broker: you cannot buy or sell shares here</li>
+        <li>Not tick-by-tick trading data: prices refresh about once an hour</li>
+        <li>No sign-up, and nothing you pick is kept after you leave</li></ul></div>
+    </div>
+  </div></section>`;
+  }
+
   // The last trading day: the best bank, the top risers and fallers, and how the whole market did
   function moversBlock() {
     const live = D.banks.filter((b) => b.c != null && !isNaN(b.c));
@@ -204,13 +235,15 @@ export default function (component) {
         <p>Search any listed Indian bank for a full profile, or pick a few to compare, stress-test, forecast and build into a portfolio. Live from Yahoo Finance and the RBI.</p>
         <div class="bsearch hero-s" role="search">${ICON.search}<input placeholder="Search any bank, like HDFC or SBI" aria-label="Search any Indian bank" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
         <div class="btns"><a class="cta mag" href="#ft-universe">Compare banks <span class="dot">${ICON.arrow}</span></a>
-          <a class="ghost" href="#ft-dash">Market overview</a></div>
+          <a class="ghost" href="#ft-how">How it works</a></div>
       </div>
     </div>
     <div class="scrollcue"></div>
   </section>
 
   <div class="ticker"><div class="track">${tickerItems}${tickerItems}</div></div>
+
+  ${howBlock()}
 
   ${moversBlock()}
 
@@ -262,13 +295,14 @@ export default function (component) {
   </div></section>
 
   <section class="block" id="ft-journey"><div class="wrap">
-    <div class="head" data-reveal><div><div class="kick">How it works</div><h2>Five questions. <span class="it">One</span> decision.</h2></div>
-      <p>The pages follow the questions an investor would ask, in order. Each step below works on the banks you pick.</p></div>
+    <div class="head" data-reveal><div><div class="kick">The five steps</div><h2>Five questions. <span class="it">One</span> decision.</h2></div>
+      <p>The pages follow the questions an investor would ask, in order. Open a step to see its pages in the Menu on the left. Each step works on the banks you pick.</p></div>
     <div class="steps">${steps.map((s, i) => `
       <div class="step">
         <div class="vis" data-vis="${i}" data-reveal><span class="num">${s.n}</span><div class="orb"></div><div class="in"></div></div>
         <div class="copy" data-reveal><div class="kick">${esc(s.k)}</div><h3>${esc(s.t)}</h3><p>${esc(s.d)}</p>
-          <div class="golist">${s.pages.map((p) => `<a class="go" data-go="${esc(p.p)}"><div><b>${esc(p.t)}</b><span>${esc(p.x)}</span>${p.m ? `<em>${esc(p.m)}</em>` : ""}</div>${ICON.arrow}</a>`).join("")}</div></div>
+          <div class="stepin"><span class="stepn">${s.pages.length} ${s.pages.length === 1 ? "page" : "pages"} inside</span>${s.pages.map((p) => esc(p.t)).join(" · ")}</div>
+          <a class="cta stepgo" data-menu="${i}">Open step ${i + 1} <span class="dot">${ICON.arrow}</span></a></div>
       </div>`).join("")}</div>
   </div></section>
 
@@ -314,7 +348,7 @@ export default function (component) {
       <a class="smhome" href="#ft-top">${ICON.home}<div><b>Home</b><span>This page: every bank, live</span></div></a>
       <a class="smhome" href="#ft-movers">${ICON.spark}<div><b>Last trading day</b><span>Best bank, top risers and fallers</span></div></a>
       ${(D.menu || []).map((g, gi) => `<div class="smgroup" style="--i:${gi}"><h6>${esc(g.s)}</h6>
-        ${g.pages.map((p) => `<a class="smlink" data-go="${esc(p.p)}">${ICON[PAGE_ICON[p.t] || "chart"]}<div><b>${esc(p.t)}</b><span>${esc(p.x)}</span></div></a>`).join("")}</div>`).join("")}
+        ${g.pages.map((p) => `<a class="smlink" data-go="${esc(p.p)}">${ICON[PAGE_ICON[p.t] || "chart"]}<div><b>${esc(p.t)}</b><span>${esc(p.x)}</span>${p.m ? `<em>${esc(p.m)}</em>` : ""}</div></a>`).join("")}</div>`).join("")}
     </div>
   </aside>
   <div class="toast"></div>`;
@@ -815,12 +849,18 @@ export default function (component) {
   const tabs = $$(".tabbar a"), navLinks = $$(".pill .links a");
   // The left-hand menu: a tab on the left edge slides out every step and page
   const sideTab = $(".sidetab"), sideMenu = $(".sidemenu");
-  const setMenu = (open) => {
+  const setMenu = (open, step) => {
     root.classList.toggle("menu-open", open);
+    // Opened from a step on the page: jump to that step's pages and light them up
+    $$(".smgroup").forEach((g, gi) => g.classList.toggle("focus", open && step === gi));
+    const body = $(".smbody"), target = step != null ? $$(".smgroup")[step] : null;
+    if (open && target) body.scrollTo({ top: target.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 6, behavior: "instant" });
+    else if (open) body.scrollTo({ top: 0, behavior: "instant" });
     sideTab.setAttribute("aria-expanded", String(open));
     sideMenu.setAttribute("aria-hidden", String(!open));
   };
   on(sideTab, "click", (e) => { e.preventDefault(); setMenu(!root.classList.contains("menu-open")); });
+  $$("[data-menu]").forEach((a) => on(a, "click", (e) => { e.preventDefault(); e.stopPropagation(); setMenu(true, +a.dataset.menu); }));
   on($(".sidescrim"), "click", () => setMenu(false));
   on($(".smclose"), "click", (e) => { e.preventDefault(); setMenu(false); });
   $$(".smhome").forEach((a) => on(a, "click", () => setMenu(false)));
