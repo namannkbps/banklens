@@ -1,0 +1,870 @@
+"""Shared pieces for the pages: data loading, colours, chart style and the page order."""
+import plotly.graph_objects as go
+import streamlit as st
+
+import core
+import fundamentals
+import rates
+
+NAME = "BankLens"
+TAGLINE = "Smarter calls on Indian bank stocks"
+
+# One colour per chosen bank, kept while it stays chosen. Checked for colour-blind readers.
+# Dark-mode steps of the reference palette, checked on the navy background.
+PALETTE = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"]
+INK, MUTED, GRID, GREY = "#e9ebff", "#9ea3c8", "rgba(255,255,255,0.07)", "#7d83a8"
+BLUE, RED, GREEN, PALE, ACCENT = "#338ced", "#ff6b6b", "#53c556", "#3a4170", "#8b93ff"
+SURFACE, LIME = "#070a1f", "#d7ff3f"
+FONT = "DM Sans, Segoe UI, sans-serif"
+MOST = 20  # most banks to study at once
+FOCUS = 6  # most banks on a page that draws one coloured line per bank (the palette has six safe colours)
+
+
+class _Colours(dict):
+    """COLOURS[bank] gives the colour the bank got when it was chosen."""
+
+    @staticmethod
+    def _all():
+        return {**st.session_state.get("colour_of", {}), **st.session_state.get("page_colours", {})}
+
+    def __missing__(self, bank):
+        return self._all().get(bank, GREY)
+
+    def get(self, bank, default=None):
+        return self._all().get(bank, default)
+
+
+COLOURS = _Colours()
+
+
+def assign_colours(banks):
+    """Give each newly chosen bank the first free colour. Banks already chosen keep theirs.
+
+    Only six colours are safe for colour-blind readers, so banks after the sixth are grey;
+    pages that draw a line per bank let the visitor choose which six to show.
+    """
+    old = st.session_state.get("colour_of", {})
+    taken = {}
+    for bank in banks:
+        if old.get(bank) in PALETTE and old[bank] not in taken.values():
+            taken[bank] = old[bank]
+    for bank in banks:
+        if bank not in taken:
+            taken[bank] = next((c for c in PALETTE if c not in taken.values()), GREY)
+    st.session_state["colour_of"] = {b: taken[b] for b in banks}
+
+
+def free_colour(exclude=()):
+    used = set(st.session_state.get("colour_of", {}).values()) | set(exclude)
+    return next((c for c in PALETTE if c not in used), GREY)
+
+
+# ---------------------------------------------------------------- data
+@st.cache_data(ttl=3600, show_spinner="Getting the latest share prices...")
+def live_market():
+    return core.download_prices()
+
+
+@st.cache_data
+def saved_market():
+    return core.load_snapshot()
+
+
+def market():
+    """All daily data. Live if possible, otherwise the saved copy so the app still works.
+    The setup's offline switch forces the saved copy, for a class with no internet."""
+    if st.session_state.get("offline"):
+        return saved_market(), False
+    try:
+        return live_market(), True
+    except Exception:
+        return saved_market(), False
+
+
+@st.cache_data(ttl=3 * 3600, show_spinner=False)
+def live_rates():
+    return rates.download()
+
+
+def risk_free_rates():
+    """(rates, live?) from the RBI home page: T-bill cut-off yields and government bond yields, in % a year."""
+    if st.session_state.get("offline"):
+        return rates.load_saved(), False
+    try:
+        return live_rates(), True
+    except Exception:
+        return rates.load_saved(), False
+
+
+def chosen():
+    """The banks the visitor picked. Until they pick 2 or more, the four largest banks stand in as an example."""
+    names = core.available(market()[0])
+    banks = [b for b in st.session_state.get("banks") or [] if b in names]
+    return banks if len(banks) >= 2 else [b for b in core.LARGEST if b in names][:4]
+
+
+def picked_by_visitor():
+    """True once the visitor has chosen at least 2 banks themselves."""
+    return len(st.session_state.get("banks") or []) >= 2
+
+
+def prices(banks=None, limit=None):
+    """Closing prices and volumes of the chosen banks. With `limit`, the visitor picks which ones this page shows."""
+    raw, live = market()
+    banks = banks or chosen()
+    if limit and len(banks) > limit:
+        banks = focus(banks, limit)
+    return *core.split(raw, banks), live
+
+
+def focus(banks, limit):
+    """A picker for pages that can show only a few banks at once, each in its own colour."""
+    key = f"focus-{st.session_state.get('_page', 'page')}"
+    kept = [b for b in st.session_state.get(key, []) if b in banks][:limit]
+    st.session_state[key] = kept if len(kept) >= 2 else banks[:limit]
+    picked = st.multiselect(
+        f"Banks on this page ({limit} at most, from your {len(banks)})", banks, key=key, max_selections=limit,
+        help="This page draws one colour per bank, and six is the most that stay easy to tell apart.")
+    if len(picked) < 2:
+        st.warning("Pick at least 2 banks for this page. Until then it shows your first ones.")
+        picked = banks[:limit]
+    used, mine = set(), {}
+    for bank in picked:
+        colour = COLOURS.get(bank)
+        if colour in PALETTE and colour not in used:
+            mine[bank] = colour
+            used.add(colour)
+    for bank in picked:
+        if bank not in mine:
+            mine[bank] = next(c for c in PALETTE if c not in used)
+            used.add(mine[bank])
+    st.session_state["page_colours"] = mine
+    return picked
+
+
+KINDS = {"Big private banks": "Private", "Other private banks": "Private", "Government banks": "Government",
+         "Small finance and payments banks": "Small finance"}
+
+
+def group_of():
+    """Private, Government or Small finance, for every bank."""
+    return {bank: KINDS[g] for g, members in core.GROUPS.items() for bank in members}
+
+
+# ---------------------------------------------------------------- company figures
+@st.cache_data(ttl=6 * 3600, show_spinner="Getting company figures from Yahoo Finance...")
+def live_fundamentals():
+    return fundamentals.download()
+
+
+def company_figures():
+    """(table, yearly history, live?) for every bank. Falls back to the saved copy when Yahoo is down."""
+    if st.session_state.get("offline"):
+        return (*fundamentals.table(fundamentals.load_snapshot()), False)
+    try:
+        rows, live = live_fundamentals(), True
+    except Exception:
+        rows, live = fundamentals.load_snapshot(), False
+    return (*fundamentals.table(rows), live)
+
+
+def all_prices():
+    """Closing prices of every bank we have, chosen or not."""
+    raw = market()[0]
+    return raw["Close"][core.available(raw)]
+
+
+def index_returns():
+    return market()[0]["Close"][core.INDEX].pct_change().dropna()
+
+
+def settings():
+    return st.session_state["years"], st.session_state["rf"] / 100
+
+
+def period_name(years):
+    return "1 year" if years == 1 else f"{years} years"
+
+
+def group_name(banks):
+    return f"all {len(banks)}" if len(banks) > 2 else "both"
+
+
+# ---------------------------------------------------------------- phone and desktop views
+PHONE_WIDTH = 760  # screens narrower than this get the phone layout
+
+
+def detected_view():
+    """Phone or Desktop, decided automatically. The page measures the screen width and reports it back
+    (see web/search.js); until it has, the browser's own description of the device decides."""
+    width = st.session_state.get("screen_w")
+    if width:
+        return "Phone" if width < PHONE_WIDTH else "Desktop"
+    agent = st.context.headers.get("User-Agent", "") or ""
+    return "Phone" if any(word in agent for word in ("Mobi", "Android", "iPhone")) else "Desktop"
+
+
+def is_phone():
+    return detected_view() == "Phone"
+
+
+_rows = iter(range(10 ** 9))
+
+
+def grid(count, desktop=4, phone=2):
+    """Columns for a set of cards: up to `desktop` a row on a computer, `phone` a row in the phone view."""
+    per = phone if is_phone() else min(count, desktop)
+    cols = []
+    for start in range(0, count, per):
+        with st.container(key=f"cards-{next(_rows)}"):
+            cols += st.columns(per)
+    return cols[:count]
+
+
+def chart_height(desktop):
+    """Shorter charts in the phone view."""
+    return int(desktop * 0.78) if is_phone() else desktop
+
+
+def look(phone):
+    """Shared styling: gentle motion, cards that lift on hover, and the phone layout."""
+    css = """
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap');
+@keyframes rise {from {opacity:0; transform:translateY(14px)} to {opacity:1; transform:none}}
+@keyframes pop {0% {opacity:0; transform:scale(.6)} 70% {transform:scale(1.08)} 100% {opacity:1; transform:none}}
+.pop {display:inline-block; animation:pop .7s cubic-bezier(.2,.9,.3,1.3) .2s both}
+[data-testid="stMain"] {background:radial-gradient(90% 60% at 80% -10%, #141b52 0%, #070a1f 55%)}
+[data-testid="stHeader"] {background:rgba(7,10,31,.72); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid rgba(255,255,255,.06)}
+h1, h2, h3 {letter-spacing:-.035em}
+[data-testid="stMetric"] {background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));
+  transition:transform .25s cubic-bezier(.16,1,.3,1), box-shadow .25s, border-color .25s}
+[data-testid="stMetric"]:hover {transform:translateY(-3px); box-shadow:0 18px 40px rgba(0,0,0,.35);
+  border-color:rgba(139,147,255,.45) !important}
+[data-testid="stMetricValue"] {letter-spacing:-.03em}
+[data-testid="stMetricLabel"] div, [data-testid="stMetricLabel"] p, [data-testid="stMetricDelta"] div,
+  [data-testid="stMetricDelta"] p {white-space:normal !important; overflow:visible !important; text-overflow:clip !important}
+[data-testid="stMetricDelta"] {max-width:100%; height:auto !important}
+[class*="st-key-tile"] {border:1px solid rgba(255,255,255,.08); border-radius:20px; padding:18px 18px 14px;
+  background:linear-gradient(160deg,rgba(255,255,255,.05) 0%,rgba(255,255,255,.015) 100%);
+  transition:transform .25s ease, box-shadow .25s ease, border-color .25s; min-height:172px}
+[class*="st-key-tile"]:hover {transform:translateY(-4px); box-shadow:0 18px 40px rgba(0,0,0,.35); border-color:rgba(139,147,255,.4)}
+[data-testid="stPageLink-NavLink"] {transition:transform .2s ease, background .2s}
+[data-testid="stPageLink-NavLink"]:hover {transform:translateX(3px)}
+[data-testid="stBaseButton-secondary"]:hover {border-color:#8b93ff; color:#fff}
+.plain {display:flex; gap:12px; align-items:flex-start; border:1px solid rgba(215,255,63,.2); border-radius:14px;
+  background:rgba(215,255,63,.04); padding:10px 14px; margin:2px 0 6px; font-size:.92rem; line-height:1.5; color:#dfe2ff}
+.plain .q {flex:none; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; margin-top:1px;
+  background:rgba(215,255,63,.14); color:#d7ff3f; font-weight:700; font-size:.78rem}
+.plain b {color:#fff; font-weight:600}
+.plain .read {display:block; color:#9ea3c8; font-size:.86rem; margin-top:2px}
+.plain .read::before {content:"How to read it: "; color:#d7ff3f; font-weight:500}
+
+/* ---- the website's look, carried into every analysis page ---- */
+[data-testid="stMain"] {background:radial-gradient(70% 45% at 85% -8%, #1b2266 0%, rgba(11,16,51,.6) 40%, #070a1f 70%) fixed, #070a1f;
+  scroll-behavior:smooth}
+[data-testid="stMain"]::after {content:""; position:fixed; inset:0; pointer-events:none; z-index:999; opacity:.04;
+  background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+[data-testid="stMainBlockContainer"] {max-width:1180px; padding-top:4.2rem; padding-bottom:6rem; counter-reset:sec}
+[data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"] {gap:1.25rem}
+body:has(.ft) .st-key-setup {display:none}
+[data-testid="stHeader"] {background:rgba(7,10,31,.62)}
+[data-testid="stTopNav"] a, [data-testid="stTopNavSection"] {border-radius:10px; transition:background .2s, color .2s}
+[data-testid="stTopNav"] a:hover, [data-testid="stTopNavSection"]:hover {background:rgba(255,255,255,.06)}
+
+/* reading width and calm text */
+[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li {color:#c9cdf0; line-height:1.65}
+[data-testid="stMarkdownContainer"] strong {color:#fff; font-weight:600}
+[data-testid="stCaptionContainer"] {color:#8186b0 !important}
+[data-testid="stWidgetLabel"] p {font-size:.82rem !important; color:#9ea3c8 !important; letter-spacing:.01em}
+
+/* sections: a numbered kicker and room above, as on the website */
+[data-testid="stMainBlockContainer"] h3 {font-size:1.75rem !important; letter-spacing:-.035em; color:#fff;
+  margin-top:2.6rem !important; padding-top:1.6rem !important; border-top:1px solid rgba(255,255,255,.07)}
+[data-testid="stMainBlockContainer"] h3::before {counter-increment:sec; content:"0" counter(sec); display:block;
+  font-size:.7rem; letter-spacing:.28em; color:#d7ff3f; font-weight:600; margin-bottom:.55rem}
+[data-testid="stTabs"] h3, [data-testid="stExpander"] h3, [data-testid="stPopoverBody"] h3, .st-key-pagefoot h3 {
+  border-top:0; margin-top:.6rem !important; padding-top:0 !important; font-size:1.3rem !important}
+[data-testid="stTabs"] h3::before, [data-testid="stExpander"] h3::before, [data-testid="stPopoverBody"] h3::before,
+  .st-key-pagefoot h3::before {display:none}
+
+/* cards: charts, metrics, tables, expanders, alerts */
+[data-testid="stPlotlyChart"] {background:linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.012));
+  border:1px solid rgba(255,255,255,.07); border-radius:22px; padding:14px 14px 6px}
+[data-testid="stMetric"] {border-radius:20px !important; border-color:rgba(255,255,255,.07) !important; padding:18px 20px !important}
+[data-testid="stMetricLabel"] p {color:#9ea3c8 !important; font-size:.82rem !important}
+[data-testid="stExpander"] details {border-radius:18px; background:rgba(255,255,255,.02); border-color:rgba(255,255,255,.07)}
+[data-testid="stDataFrame"], [data-testid="stTable"] {border-radius:18px; overflow:hidden; border:1px solid rgba(255,255,255,.07)}
+[data-testid="stAlertContainer"] {border-radius:16px; background:rgba(255,255,255,.035) !important;
+  border:1px solid rgba(255,255,255,.07); border-left:3px solid #8b93ff}
+[data-testid="stAlertContentSuccess"], [data-testid="stAlertContentSuccess"] p {color:#dfe2ff}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {border-left-color:#53c556}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {border-left-color:#d28e05}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {border-left-color:#ff6b6b}
+[data-testid="stAlertContainer"] p {color:#dfe2ff !important}
+.plain {border:0 !important; border-left:2px solid rgba(215,255,63,.55) !important; border-radius:0 !important;
+  background:transparent !important; padding:2px 0 2px 14px !important; font-size:.9rem !important; color:#c9cdf0 !important}
+.plain .q {display:none}
+
+/* buttons */
+[data-testid="stBaseButton-primary"] {background:#fff !important; color:#070a1f !important; border:0 !important; font-weight:600;
+  transition:box-shadow .25s, transform .25s}
+[data-testid="stBaseButton-primary"]:hover {box-shadow:0 10px 40px rgba(139,147,255,.35); transform:translateY(-1px)}
+[data-testid="stBaseButton-primary"] p {color:#070a1f !important}
+[data-testid="stBaseButton-secondary"] {background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.1)}
+.stTabs [data-baseweb="tab-list"] {background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07);
+  border-radius:16px; padding:5px; width:fit-content; max-width:100%}
+.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {display:none}
+.stTabs [data-baseweb="tab"] {border-radius:12px !important; padding:7px 16px !important}
+.stTabs [aria-selected="true"] {background:rgba(255,255,255,.1) !important}
+.stTabs [aria-selected="true"] p {color:#fff !important; font-weight:600}
+
+/* sections fade in as you scroll to them, like the website (browsers without scroll timelines show them at once) */
+@keyframes reveal {from {opacity:0; transform:translateY(28px)} to {opacity:1; transform:none}}
+@supports (animation-timeline: view()) {
+  [data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"],
+  [data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] {
+    animation:reveal linear both !important; animation-timeline:view(); animation-range:entry 0% entry 28%}
+}
+
+/* the setup line */
+.st-key-setup {padding:10px 12px 10px 18px !important; border-radius:16px; border:1px solid rgba(255,255,255,.07);
+  background:rgba(13,17,48,.55); backdrop-filter:blur(12px)}
+.setup {font-size:.86rem; color:#dfe2ff; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; line-height:1.5}
+.setup .k {color:#8186b0; font-size:.7rem; letter-spacing:.18em; text-transform:uppercase; font-weight:600}
+.setup .m {color:#8186b0}
+.setup .sep {width:1px; height:14px; background:rgba(255,255,255,.12); margin:0 6px}
+.setup .dot {width:7px; height:7px; border-radius:50%; background:#d28e05}
+.setup .dot.on {background:#d7ff3f; box-shadow:0 0 0 0 rgba(215,255,63,.7); animation:ping 1.8s infinite}
+@keyframes ping {70% {box-shadow:0 0 0 8px rgba(215,255,63,0)} 100% {box-shadow:0 0 0 0 rgba(215,255,63,0)}}
+.st-key-setup [data-testid="stPopover"] button {border-radius:12px}
+[data-testid="stPopoverBody"] {min-width:min(560px, 92vw)}
+
+/* page header: a dark card with a glowing planet */
+.st-key-pagehead {position:relative; overflow:hidden; border-radius:28px; padding:34px 36px 20px !important;
+  border:1px solid rgba(255,255,255,.08); gap:22px !important; animation:rise .7s cubic-bezier(.16,1,.3,1) both;
+  background:radial-gradient(120% 130% at 88% 0%, #1d2570 0%, #0d1236 46%, #080b22 100%)}
+.st-key-pagehead::before {content:""; position:absolute; width:440px; height:440px; right:-130px; top:-250px; border-radius:50%;
+  background:radial-gradient(circle at 38% 62%, #1a2160 0%, #0a0e2c 60%);
+  box-shadow:inset 14px -18px 50px rgba(120,140,255,.4), 0 0 90px rgba(80,100,255,.18); animation:float 9s ease-in-out infinite}
+@keyframes float {50% {transform:translate(-14px, 10px)}}
+.st-key-pagehead > div {position:relative; z-index:1}
+.ph-row {display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+.ph-kick {font-size:.72rem; letter-spacing:.28em; text-transform:uppercase; color:#d7ff3f; font-weight:600}
+.ph-prog {display:flex; gap:4px}
+.ph-prog i {width:22px; height:3px; border-radius:3px; background:rgba(255,255,255,.14)}
+.ph-prog i.done {background:rgba(215,255,63,.45)}
+.ph-prog i.on {background:#d7ff3f}
+.ph-title {color:#fff; font-size:clamp(2.4rem, 4.8vw, 3.9rem) !important; line-height:1.02; font-weight:500 !important;
+  letter-spacing:-.045em; margin:14px 0 10px !important; padding:0 !important; border:0 !important}
+.ph-title::before {display:none !important}
+.ph-title em {font-family:'Instrument Serif', Georgia, serif; font-style:italic; font-weight:400; letter-spacing:-.01em}
+.ph-tag {display:inline-block; vertical-align:middle; margin-left:14px; font-size:.82rem; letter-spacing:0; font-weight:500;
+  font-family:'DM Sans', sans-serif; font-style:normal;
+  padding:5px 12px; border-radius:999px; border:1px solid rgba(215,255,63,.4); color:#d7ff3f; background:rgba(215,255,63,.06)}
+.ph-q {color:#b9bde3 !important; font-size:1.1rem; max-width:680px; margin:0 !important}
+[data-testid="stButtonGroup"] > div {flex-wrap:wrap !important; row-gap:6px}
+/* bank profile */
+.st-key-profilesearch {background:rgba(10,13,38,.7); border:1px solid rgba(255,255,255,.14); border-radius:16px; padding:10px 14px 4px}
+.st-key-profilesearch:focus-within {border-color:rgba(215,255,63,.5)}
+.pf-price {display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin:4px 0 14px}
+.pf-price b {font-size:2.3rem; font-weight:600; color:#fff; font-variant-numeric:tabular-nums}
+.pf-price .up {color:#53c556; font-weight:600} .pf-price .down {color:#ff7b7b; font-weight:600}
+.pf-price .m {color:#8186b0; font-size:.88rem}
+.pf-range {display:flex; align-items:center; gap:12px; font-size:.8rem; color:#8186b0; max-width:560px}
+.pf-range .bar {position:relative; flex:1; height:4px; border-radius:4px; background:linear-gradient(90deg,#ff7b7b55,#8b93ff55,#53c55655)}
+.pf-range .bar i {position:absolute; top:50%; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%;
+  background:#d7ff3f; box-shadow:0 0 0 4px rgba(215,255,63,.18)}
+.pf-facts {display:flex; gap:26px; flex-wrap:wrap; margin-top:16px; font-size:.86rem; color:#8186b0}
+.pf-facts b {color:#eef0ff; font-weight:600; margin-right:4px}
+.st-key-fnext2 a {background:#fff; border:1px solid #fff; border-radius:999px; padding:6px 16px !important}
+.st-key-fnext2 p, .st-key-fnext2 span {color:#070a1f !important; font-weight:600}
+.st-key-pagehead [data-testid="stHorizontalBlock"] {padding-top:14px; border-top:1px solid rgba(255,255,255,.07)}
+
+/* page links: quiet text tabs for this step's pages, a white button for Next */
+[class*="st-key-sib"] a, .st-key-back a, [class*="st-key-f"] a {border-radius:999px; padding:6px 14px !important;
+  transition:background .2s, color .2s}
+[class*="st-key-sib"] a:hover, .st-key-back a:hover, [class*="st-key-f"] a:hover {background:rgba(255,255,255,.07)}
+[class*="st-key-sib"] p {color:#9ea3c8 !important}
+[class*="st-key-sib"][class*="-on"] a {background:rgba(255,255,255,.08); opacity:1}
+[class*="st-key-sib"][class*="-on"] p {color:#fff !important; font-weight:600}
+.st-key-back a, .st-key-fback a, .st-key-fhome a {border:1px solid rgba(255,255,255,.12)}
+.st-key-next a, .st-key-fnext a {background:#fff; border:1px solid #fff; border-radius:999px; padding:6px 16px !important;
+  transition:box-shadow .25s, transform .25s}
+.st-key-next a:hover, .st-key-fnext a:hover {box-shadow:0 10px 40px rgba(139,147,255,.35); transform:translateY(-1px)}
+.st-key-next p, .st-key-next span, .st-key-fnext p, .st-key-fnext span {color:#070a1f !important; font-weight:600}
+.st-key-pagefoot {margin-top:3rem; border-radius:24px; padding:28px 32px !important; border:1px solid rgba(255,255,255,.08);
+  background:linear-gradient(160deg, rgba(139,147,255,.1), rgba(255,255,255,.015))}
+.pf .ph-kick {color:#8186b0; font-size:.72rem; letter-spacing:.2em}
+.pf h3 {font-size:1.7rem; margin:8px 0 4px; padding:0; color:#fff; letter-spacing:-.035em}
+.pf p {color:#b9bde3; margin:0}
+@keyframes spin {to {transform:rotate(360deg)}}
+a[data-testid="stTopNavLink"]:has([label="BankLens"]) [data-testid="stIconMaterial"], a[data-testid="stSidebarNavLink"]:has([label="BankLens"]) [data-testid="stIconMaterial"] {font-size:0 !important; width:28px; min-width:28px; flex-shrink:0;
+  height:28px; background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cg transform='translate%2816 14.6%29'%3E%3Cg%3E%3CanimateTransform attributeName='transform' type='scale' values='1;1;1.4;1.4;1' keyTimes='0;.74;.8;.94;1' calcMode='spline' keySplines='.3 0 .2 1;.3 0 .2 1;.3 0 .2 1;.3 0 .2 1' dur='6s' repeatCount='indefinite'/%3E%3Cg transform='translate%28-16 -14.6%29' fill='%238b93ff'%3E%3Canimate attributeName='fill' values='%238b93ff;%238b93ff;%23d7ff3f;%23d7ff3f;%238b93ff' keyTimes='0;.74;.8;.94;1' dur='6s' repeatCount='indefinite'/%3E%3Cpath d='M11.5 13 16 10l4.5 3z'/%3E%3Crect x='12.2' y='13.6' width='1.8' height='4' rx='.4'/%3E%3Crect x='15.1' y='13.6' width='1.8' height='4' rx='.4'/%3E%3Crect x='18' y='13.6' width='1.8' height='4' rx='.4'/%3E%3Crect x='11.5' y='18' width='9' height='1.3' rx='.4'/%3E%3C/g%3E%3C/g%3E%3C/g%3E%3Cg%3E%3CanimateTransform attributeName='transform' type='translate' values='0 0;0 -5;0 5;5 0;-5 0;0 0;0 0' keyTimes='0;.14;.3;.46;.62;.74;1' calcMode='spline' keySplines='.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1' dur='6s' repeatCount='indefinite'/%3E%3Ccircle cx='16' cy='15' r='8' fill='%238b93ff' fill-opacity='.14' stroke='%23e9ebff' stroke-width='2.2'/%3E%3Cpath d='M21.8 20.8 25.4 24.4' stroke='%23d7ff3f' stroke-width='3.2' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+a[data-testid="stTopNavLink"]:has([label="BankLens"]) p, a[data-testid="stSidebarNavLink"]:has([label="BankLens"]) p {font-size:1.15rem; font-weight:600; color:#fff; letter-spacing:-.02em}
+a[data-testid="stTopNavLink"]:has([label="BankLens"]) {margin-right:10px}
+a[data-testid="stTopNavLink"]:has([label="BankLens"]) span:has(> [data-testid="stIconMaterial"]), a[data-testid="stSidebarNavLink"]:has([label="BankLens"]) span:has(> [data-testid="stIconMaterial"]) {width:28px !important; min-width:28px; height:28px; flex-shrink:0}
+"""
+    if phone:
+        css += """
+[data-testid="stMainBlockContainer"] {max-width:460px; padding:3.8rem .9rem 5.5rem}
+[data-testid="stHorizontalBlock"] {flex-wrap:wrap; gap:.6rem}
+[data-testid="stColumn"] {min-width:100% !important; flex:1 1 100% !important}
+[class*="st-key-cards"] [data-testid="stColumn"] {min-width:calc(50% - .4rem) !important;
+  flex:1 1 calc(50% - .4rem) !important}
+[class*="st-key-cards"] [data-testid="stMetricValue"] {font-size:1.45rem}
+h1 {font-size:2rem !important}
+button, [data-testid="stPageLink-NavLink"] {min-height:44px}
+[class*="st-key-appbar"] {position:sticky; bottom:.6rem; z-index:50; background:rgba(13,17,48,.9);
+  border:1px solid rgba(255,255,255,.14); border-radius:24px; padding:.35rem .5rem;
+  box-shadow:0 18px 50px rgba(0,0,0,.5); backdrop-filter:blur(18px)}
+[class*="st-key-appbar"] [data-testid="stColumn"] {min-width:0 !important; flex:1 1 0 !important}
+[class*="st-key-appbar"] a, [class*="st-key-appbar"] p, [class*="st-key-appbar"] span {color:#fff !important}
+.st-key-pagehead {padding:24px 20px 18px !important; border-radius:22px}
+.st-key-pagehead::before {width:260px; height:260px; right:-90px; top:-150px}
+.ph-title {font-size:2.2rem !important}
+.ph-q {font-size:1rem}
+.st-key-moves {justify-content:space-between !important}
+.st-key-setup {padding:8px 8px 8px 14px !important}
+.st-key-setup [data-testid="stHorizontalBlock"] {flex-wrap:nowrap !important}
+.st-key-setup [data-testid="stColumn"] {min-width:0 !important; flex:1 1 auto !important}
+.st-key-setup [data-testid="stColumn"]:last-child {flex:0 0 auto !important}
+.setup {font-size:.8rem}
+[data-testid="stButtonGroup"] > div {flex-wrap:wrap !important}
+.st-key-journey, .st-key-siblings {flex-wrap:nowrap !important; overflow-x:auto; scrollbar-width:none; gap:6px !important}
+.st-key-journey > div, .st-key-siblings > div {flex:none !important}
+[class*="st-key-jstep"] a, [class*="st-key-sib"] a {padding:5px 12px !important}
+"""
+    # Never put "<" in this CSS: the HTML cleaner drops the whole style block if it does.
+    # A marker element keeps the styles on the page (style-only HTML is dropped on page changes);
+    # the marker's own slot is hidden so it takes no space.
+    css += '[data-testid="stElementContainer"]:has(.look) {display:none}'
+    css += '[data-testid="stElementContainer"]:has(.ftcur) {display:none}'
+    css += '.st-key-topsearch {position:absolute !important; width:0 !important; height:0; overflow:hidden; margin:0 !important}'
+    st.html(f"<style>{css}</style><span class='look'></span>")
+    st.html(f"<span class='ftcur'></span><style>{CURSOR_CSS}</style><script>{CURSOR_JS}</script>",
+            unsafe_allow_javascript=True)
+
+
+# The website's cursor (a lime dot with a ring that trails it and grows over anything clickable), on every page.
+# It lives on the page itself, outside Streamlit's own elements, so it carries on smoothly from page to page.
+CURSOR_CSS = """
+#ftc-dot, #ftc-ring {position:fixed; left:0; top:0; pointer-events:none; z-index:2147483647; border-radius:50%;
+  transform:translate(-100px,-100px); opacity:0; transition:opacity .2s}
+#ftc-dot {width:6px; height:6px; margin:-3px 0 0 -3px; background:#d7ff3f}
+#ftc-ring {width:38px; height:38px; margin:-19px 0 0 -19px; border:1px solid rgba(215,255,63,.55);
+  transition:width .25s, height .25s, margin .25s, background .25s, border-color .25s, opacity .2s}
+#ftc-ring.big {width:74px; height:74px; margin:-37px 0 0 -37px; background:rgba(215,255,63,.08); border-color:rgba(215,255,63,.9)}
+html.ftc-on #ftc-dot, html.ftc-on #ftc-ring {opacity:1}
+html.ftc-on, html.ftc-on * {cursor:none !important}
+.ft .cur, .ft .cur-ring {display:none !important}
+"""
+CURSOR_JS = """
+(() => {
+  if (window.__ftCursor || !matchMedia("(pointer: fine)").matches) return;
+  window.__ftCursor = true;
+  const doc = window.parent && window.parent.document ? window.parent.document : document;
+  const dot = doc.createElement("div"), ring = doc.createElement("div");
+  dot.id = "ftc-dot"; ring.id = "ftc-ring"; doc.body.append(dot, ring);
+  const pos = {x: -100, y: -100, rx: -100, ry: -100};
+  const clickable = "a, button, input, textarea, select, label, summary, [role=button], [role=tab], [role=option], " +
+    "[role=slider], [role=checkbox], [role=radio], [role=switch], [data-baseweb=select], [data-pick], .js-plotly-plot";
+  doc.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    doc.documentElement.classList.add("ftc-on");
+    pos.x = e.clientX; pos.y = e.clientY;
+    dot.style.transform = "translate(" + pos.x + "px," + pos.y + "px)";
+    ring.classList.toggle("big", !!(e.target.closest && e.target.closest(clickable)));
+  }, {passive: true});
+  doc.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") doc.documentElement.classList.remove("ftc-on"); });
+  doc.documentElement.addEventListener("mouseleave", () => doc.documentElement.classList.remove("ftc-on"));
+  const loop = () => {
+    pos.rx += (pos.x - pos.rx) * 0.16; pos.ry += (pos.y - pos.ry) * 0.16;
+    ring.style.transform = "translate(" + pos.rx + "px," + pos.ry + "px)";
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+})();
+"""
+
+
+# ---------------------------------------------------------------- plain words, shown where each method is used
+# Each entry: (name, what it is in one sentence, how to read it). Kept short on purpose.
+TERMS = {
+    "garch": ("GARCH volatility", "Estimates how jumpy a share is today. Rough days come in bunches, and GARCH "
+              "tracks them. ARCH is the simpler version that only looks at yesterday's shock.",
+              "A higher line means a bumpier ride. Each spike is a shock: see how fast it fades."),
+    "var_loss": ("Value at Risk (VaR)", "A loss so big it should happen on only 1 trading day in 20.",
+                 "VaR of ₹3,000 on ₹1 lakh: on 19 days out of 20 you lose less than ₹3,000, or gain."),
+    "simulation": ("Monte Carlo simulation", "Replays real past days in a random order, 2,000 times, to see many "
+                   "possible futures.", "A wide band means an uncertain future. The middle line is not a promise."),
+    "var_model": ("VAR (Vector Autoregression)", "Models all your banks together, so you can see how one bank's move "
+                  "spreads to the others. Not the same as VaR (Value at Risk).",
+                  "Pick a bank, make it fall, and see who else falls and by how much."),
+    "granger": ("Granger test", "Checks if one bank's yesterday helps guess another bank's today.",
+                "A tick (✓) means the bank on the left leads. It shows timing, not cause."),
+    "fevd": ("Variance decomposition", "Splits each bank's surprise moves by where the news came from.",
+             "Read across a row. A big number on the diagonal means the bank mostly moves on its own news."),
+    "vecm": ("VECM and cointegration", "Some prices wander but stay tied, like two dogs on one leash. The Johansen "
+             "test looks for the leash. VECM measures how hard it pulls a bank back.",
+             "No link found means each bank can drift its own way. A bank with a big pull and a small p-value is the "
+             "one that does the adjusting."),
+    "ardl": ("ARDL (Autoregressive Distributed Lag)", "Explains one bank's daily move using its own past days (the "
+             "<b>AR</b> part) and the other banks' moves today and on past days (the <b>distributed lag</b> part).",
+             "Blue bars are real effects. Grey bars could be chance."),
+    "runs": ("Short run and long run", "Short run is the same-day reaction to a 1% move. Long run is where prices "
+             "settle once they are back on their shared path.",
+             "Trust the long run only if the test above finds a link. Speed tells you how long a gap lasts."),
+    "forecast": ("Time-series forecasting", "Each model turns past prices into a guess for the next days. Moving "
+                 "averages and smoothing follow the recent level. AR, MA, ARMA and ARIMA look for patterns in "
+                 "daily changes.", "The lowest error wins. If 'Last price' wins, nothing beats 'tomorrow = today'."),
+    "random": ("Random walk (ADF test)", "If price changes are random, past prices cannot predict the next one.",
+               "This is normal for shares. It is a warning not to trust any forecast too much."),
+    "ml": ("Machine learning", "The computer studies 11 clues, such as recent returns and volume, to learn when a "
+           "share rose the next day. A random forest is hundreds of small yes/no trees that vote.",
+           "Accuracy near the 'guessing' line means no real edge. Long bars are the clues that mattered."),
+    "algo": ("Algo trading", "A fixed rule buys and sells for you, with no emotion. Backtesting tries the rule on past "
+             "prices.", "If the rule does not beat 'Buy and hold', simply holding was better."),
+    "sharpe": ("Sharpe ratio", "The extra return you earn for each unit of risk, above a safe deposit.",
+               "Higher is better. Below 0 means a fixed deposit did better."),
+    "frontier": ("Efficient frontier", "Each dot is a different way to split your money. The upper edge holds the "
+                 "best mixes: the most return for their risk.",
+                 "Pick a point on the edge that matches how much swing you can live with."),
+    "correlation": ("Correlation", "How closely two shares move together, from −1 to +1.",
+                    "Near +1, they rise and fall together, so holding both spreads your risk less."),
+    "drawdown": ("Drawdown", "The fall from a high point to the lowest point after it.",
+                 "The worst drawdown is the biggest drop you would have had to sit through."),
+    "backtest": ("Out-of-sample test", "Mixes are built on older years, then tried on later years they never saw.",
+                 "A mix that only shines on its own data was luck, not skill."),
+    "sip": ("SIP and lump sum", "SIP puts a fixed amount in every month. A lump sum puts it all in on day one.",
+            "A lump sum wins when prices mostly rise. A SIP softens the damage of bad timing."),
+    "pb_roe": ("P/B and ROE", "P/B is the price paid for each ₹1 of the bank's net worth. ROE is the profit made on "
+               "each ₹100 of it.", "Banks above the line look pricey for their profit. Banks below look cheap."),
+    "projection": ("Good and bad case", "A range built from each bank's past return and risk. 1 future in 20 ends "
+                   "above the good case and 1 in 20 below the bad case.", "Plan around the bad case."),
+    "beta": ("Beta", "How much a bank's share moves when Bank Nifty moves 1%.",
+             "Above 1 swings more than the market, below 1 swings less."),
+    "cvar": ("VaR and CVaR", "VaR is the loss crossed on only 1 day in 20. CVaR is the average loss on those worst days.",
+             "Smaller numbers are safer. CVaR shows how deep the bad days really go."),
+    "credit": ("Credit scoring", "How a bank guesses, from a loan application, how likely the borrower is to default. "
+               "Here three models learn it from 1,000 past German borrowers, 300 of whom defaulted.",
+               "This is the decision behind every bad loan (NPA) at banks like YES Bank and IndusInd."),
+    "auc": ("Accuracy and AUC", "Accuracy is the share of borrowers judged right. AUC: pick one defaulter and one good "
+            "borrower at random; how often does the model rank the defaulter as riskier?",
+            "AUC 0.5 is a coin toss and 1 is perfect. Around 0.8 is good for credit data."),
+    "cutoff": ("Cost of mistakes", "Approving a borrower who defaults costs the bank 5 times more than turning away one "
+               "who would repay. So the cut-off should be low: about a 1 in 6 chance of default.",
+               "Move the slider and watch the total cost. The lowest point is the cheapest rule."),
+    "importance": ("What the model relies on", "Shuffle one fact at random and see how much worse the model gets. "
+                   "The bigger the drop, the more it relies on that fact.",
+                   "Long bars matter. Bars near zero could be dropped without loss."),
+    "tree": ("Decision tree", "A set of yes/no questions asked one after another, ending in a verdict.",
+             "Follow a path from the top. Each end shows how many of those borrowers defaulted."),
+    "fairness": ("Fairness check", "Sex and foreign-worker status are left out of the model, because lending on them is "
+                 "discrimination. Other facts, such as age or job, can still stand in for them.",
+                 "Compare the approval rates across groups. A big gap needs a good reason."),
+    "risk_share": ("Risk share", "How much of the portfolio's ups and downs come from each bank.",
+                   "A bank with a bigger risk share than money share is the one that rocks the boat."),
+}
+
+RULES = {  # one line per trading rule, shown under the rule you pick
+    "SMA crossover": "Buy when the short-term average price rises above the long-term average (an uptrend starts). "
+                     "Sell when it drops below.",
+    "EMA crossover": "Like SMA, but recent days count more, so it reacts faster and also gives more false alarms.",
+    "Golden cross": "The famous one: buy when the 50-day average climbs above the 200-day average (a golden cross), "
+                    "sell when it falls below (a death cross). Slow, so it trades rarely.",
+    "MACD": "Tracks the gap between a fast and a slow average. Buy when the gap starts to widen upwards.",
+    "TRIX": "A triple-smoothed average that ignores small wiggles. Buy when it turns up through its signal line.",
+    "ADX": "Measures how strong a trend is. Buy when buyers lead (+DI above −DI) in a strong trend, sell when sellers lead.",
+    "Parabolic SAR": "A stop level that trails the price and speeds up as the trend runs. Buy while the price is above "
+                     "it, sell once the price breaks below.",
+    "Supertrend": "A line set a few days' average swing (ATR) below or above the price. Buy while the price stays "
+                  "above it, sell when it closes below.",
+    "Ichimoku": "From Japan. Buy when the 9-day midpoint of highs and lows is above the 26-day midpoint, sell when below.",
+    "Aroon": "Counts days since the last high and the last low. Buy when new highs are more recent than new lows.",
+    "Momentum": "Buy if the share is up over the last few weeks and sell if it is down: what rises tends to keep rising.",
+    "RSI": "Scores recent gains against losses from 0 to 100. Buy below 30 (oversold), sell above 70 (overbought).",
+    "Stochastic": "Where today's close sits in the recent high-low range, 0 to 100. Buy near the bottom (below 20), "
+                  "sell near the top (above 80).",
+    "Williams %R": "The same idea as Stochastic on a 0 to −100 scale. Buy below −80, sell above −20.",
+    "Bollinger Bands": "Draws a band around the average price. Buy when the price falls below it, sell when it "
+                       "rises above it.",
+    "Donchian breakout": "The turtle traders' rule. Buy when the price beats its highest high of recent weeks, sell "
+                         "when it breaks its lowest low.",
+    "CCI": "How far the price has moved from its average, in usual-size steps. Buy above +100 (a strong push up), "
+           "sell below −100.",
+    "On-Balance Volume": "Adds volume on up days and takes it away on down days. Buy while this running total is above "
+                         "its average: buyers are in charge.",
+    "Money Flow Index": "RSI with volume added. Buy below 20 (money has rushed out), sell above 80.",
+    "Chaikin Money Flow": "Do shares close near the day's high on heavy volume? Buy while the flow is positive.",
+    "VWAP": "The average price paid, weighted by volume. Buy while the price is above it, sell when below.",
+}
+
+
+def explain(key, what=None, read=None):
+    """A short 'in plain words' note, placed right next to the result it explains."""
+    name, text, how = TERMS.get(key, (key, "", ""))
+    text, how = what or text, read if read is not None else how
+    st.html(f'<div class="plain"><span class="q">?</span><div><b>{name}:</b> {text}'
+            + (f'<span class="read">{how}</span>' if how else "") + "</div></div>")
+
+
+# ---------------------------------------------------------------- the story, in order
+STORY = [
+    ("", "views/home.py", NAME, ":material/asterisk:", "Meet the banks and see how they have done."),
+    ("1 · Meet the banks", "views/screener.py", "Bank Screener", ":material/filter_list:",
+     "Sort and filter every listed bank by value, profit and risk."),
+    ("1 · Meet the banks", "views/compare.py", "Compare Banks", ":material/compare_arrows:",
+     "Put 2 to 20 banks side by side."),
+    ("1 · Meet the banks", "views/risk.py", "Risk Forecast", ":material/speed:",
+     "How risky is each bank now, and what could happen next?"),
+    ("2 · How they move together", "views/shocks.py", "Shocks (VAR)", ":material/bolt:",
+     "If one bank falls, who else gets hit?"),
+    ("2 · How they move together", "views/ardl.py", "ARDL", ":material/timeline:",
+     "Do past moves and other banks explain today's move?"),
+    ("3 · Look ahead", "views/forecast.py", "Forecasting", ":material/query_stats:",
+     "Nine time-series models, ARIMA included, race to predict the price."),
+    ("3 · Look ahead", "views/ml.py", "Machine Learning", ":material/psychology:",
+     "Can a random forest tell if a share will rise tomorrow?"),
+    ("3 · Look ahead", "views/credit.py", "Credit Risk", ":material/credit_score:",
+     "Would a bank lend to this person? Models learn from 1,000 real borrowers."),
+    ("4 · Put your money to work", "views/planner.py", "Invest Planner", ":material/savings:",
+     "Enter your money and how many banks: get a buy list."),
+    ("4 · Put your money to work", "views/portfolio.py", "Portfolio", ":material/donut_small:",
+     "How should you split your money? Build your own mix."),
+    ("4 · Put your money to work", "views/algo.py", "Algo Trading", ":material/candlestick_chart:",
+     "Does a trading rule beat simply holding?"),
+    ("4 · Put your money to work", "views/calculator.py", "Calculator", ":material/calculate:",
+     "Monthly investing or all at once?"),
+    ("5 · Decide", "views/verdict.py", "Final Verdict", ":material/gavel:",
+     "Answer three questions and get your mix."),
+]
+
+
+def _here():
+    """Position in STORY of the page now showing."""
+    shown = st.session_state.get("_page")
+    return next((k for k, row in enumerate(STORY) if row[2] == shown), 0)
+
+
+def steps():
+    """The five steps, in order, each with its pages: [(number, name, [(path, title, icon), ...])]."""
+    out = {}
+    for section, path, title, icon, _ in STORY[1:]:
+        out.setdefault(section, []).append((path, title, icon))
+    return [(sec.split(" · ")[0], sec.split(" · ")[1], pages) for sec, pages in out.items()]
+
+
+def _link(container, path, label, key, icon=None, right=False, disabled=False):
+    with container.container(key=key, width="content"):
+        st.page_link(path, label=label, icon=icon, icon_position="right" if right else "left", disabled=disabled)
+
+
+YAHOO = "https://finance.yahoo.com/quote/%5ENSEBANK/"
+RBI = "https://www.rbi.org.in/"
+
+
+def sources(extra=""):
+    """One line naming where this page's numbers come from, each with a link, and whether they are live."""
+    raw, live = market()
+    found, rates_live = risk_free_rates()
+    pick = st.session_state.get("rf_source", rates.DEFAULT)
+    state = ":green[● Live]" if live and rates_live else ":orange[● Saved copy]"
+    return (f"{state} · Prices to {raw.index[-1]:%d %b %Y} from [Yahoo Finance]({YAHOO}) · Risk-free rate "
+            f"{found['rates'].get(pick, 0):.2f}% ({pick}) from [RBI]({RBI})" + (f" · {extra}" if extra else ""))
+
+
+def title(text, tag="", source=""):
+    """The header of every analysis page, in the website's style: which step you are on, the question this page
+    answers, the pages in this step, and Back / Next. `source` names extra data sources for the footer."""
+    st.session_state["_source"] = source
+    i = _here()
+    section, path, name, icon, question = STORY[i]
+    all_steps = steps()
+    number, step_name = section.split(" · ")
+    seen = st.session_state.get("seen", set())
+    *head, last = text.split()
+    chip = f'<span class="ph-tag">{tag}</span>' if tag else ""
+    phone = is_phone()
+    bars = "".join(
+        f'<i class="{"on" if n == number else "done" if all(t in seen for _, t, _ in pages) else ""}"></i>'
+        for n, _, pages in all_steps)
+    with st.container(key="pagehead"):
+        st.html(f'<div class="ph"><div class="ph-row"><span class="ph-kick">Step {number} of {len(all_steps)} · '
+                f'{step_name}</span><span class="ph-prog">{bars}</span></div>'
+                f'<h1 class="ph-title">{" ".join(head)} <em>{last}</em>{chip}</h1><p class="ph-q">{question}</p></div>')
+        pages = next(p for n, _, p in all_steps if n == number)
+        left, right = st.columns([3, 2], vertical_alignment="center")
+        row = left.container(horizontal=True, key="siblings", gap="small")
+        if len(pages) > 1:
+            for k, (p, t, ic) in enumerate(pages):
+                _link(row, p, t, f"sib-{k}-{'on' if p == path else 'off'}", disabled=p == path)
+        move = right.container(horizontal=True, key="moves", gap="small", horizontal_alignment="right")
+        _link(move, STORY[i - 1][1], "Back", "back", ":material/arrow_back:")
+        if i + 1 < len(STORY):
+            _link(move, STORY[i + 1][1], "Next" if phone else f"Next: {STORY[i + 1][2]}", "next",
+                  ":material/arrow_forward:", right=True)
+
+
+def next_step(path):
+    """The card at the bottom of each page: where you are, and the way back or on.
+
+    In the phone view it becomes an app-style bar that stays at the bottom of the screen.
+    """
+    paths = [p for _, p, *_ in STORY]
+    i = paths.index(path)
+    if is_phone():
+        with st.container(key="appbar"):
+            back, where, forward = st.columns([1, 1.2, 1], vertical_alignment="center")
+            if i > 0:
+                back.page_link(STORY[i - 1][1], label="Back", icon=":material/arrow_back:")
+            where.markdown(f"<p style='text-align:center;margin:0;font-size:.85rem'>{i} of {len(STORY) - 1}</p>",
+                           unsafe_allow_html=True)
+            if i + 1 < len(STORY):
+                forward.page_link(STORY[i + 1][1], label="Next", icon=":material/arrow_forward:")
+        return
+    with st.container(key="pagefoot"):
+        if i + 1 < len(STORY):
+            section, page, title_, icon, text = STORY[i + 1]
+            same = section == STORY[i][0]
+            st.html(f'<div class="pf"><span class="ph-kick">Page {i} of {len(STORY) - 1} · next up'
+                    f'{"" if same else " · starts step " + section}</span>'
+                    f'<h3>{title_}</h3><p>{text}</p></div>')
+        else:
+            st.html('<div class="pf"><span class="ph-kick">The end of the journey</span><h3>You made it.</h3>'
+                    '<p>Go back to the home page to try other banks, or change your picks under Change setup.</p></div>')
+        st.caption("Sources: " + sources(st.session_state.get("_source", "")))
+        move = st.container(horizontal=True, key="footmoves", gap="small")
+        _link(move, STORY[i - 1][1], f"Back: {'Home' if i == 1 else STORY[i - 1][2]}", "fback", ":material/arrow_back:")
+        if i + 1 < len(STORY):
+            _link(move, STORY[i + 1][1], f"Go to {STORY[i + 1][2]}", "fnext", ":material/arrow_forward:", right=True)
+        _link(move, STORY[0][1], "Home", "fhome", ":material/home:")
+
+
+# ---------------------------------------------------------------- text
+def pct(x, digits=1):
+    return f"{x * 100:.{digits}f}%"
+
+
+def rupees(x):
+    """Indian style: 12,34,567."""
+    sign, digits = "-" if round(x) < 0 else "", str(abs(round(x)))
+    head, tail = digits[:-3], digits[-3:]
+    groups = []
+    while head:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    return f"{sign}₹{','.join([*groups, tail])}"
+
+
+def percent_columns(names, digits=1):
+    return {n: st.column_config.NumberColumn(format=f"%.{digits}f%%") for n in names}
+
+
+def download(table, name, label="Download this table"):
+    st.download_button(label, table.to_csv().encode("utf-8-sig"), f"banklens_{name}.csv", "text/csv",
+                       icon=":material/download:", key=f"download_{name}")
+
+
+def banner(title, text, tags=(), kicker=""):
+    """The header at the top of a page: a dark card with a glowing planet, in the website's style."""
+    chips = "".join(f'<span class="chip">{t}</span>' for t in tags)
+    st.html(f"""
+<style>
+.hero {{position:relative;overflow:hidden;border-radius:26px;padding:44px 44px 36px;color:#fff;margin-bottom:6px;
+  border:1px solid rgba(255,255,255,.08);
+  background:radial-gradient(120% 120% at 85% 0%,#1d2570 0%,#0d1236 48%,#070a1f 100%)}}
+.hero::before {{content:"";position:absolute;width:420px;height:420px;right:-120px;top:-210px;border-radius:50%;
+  background:radial-gradient(circle at 38% 62%,#1a2160 0%,#0a0e2c 60%);
+  box-shadow:inset 14px -18px 50px rgba(120,140,255,.4),0 0 90px rgba(80,100,255,.18)}}
+.hero > * {{position:relative}}
+.hero .kicker {{font-size:.72rem;letter-spacing:.28em;text-transform:uppercase;color:#d7ff3f;font-weight:600}}
+.hero h1 {{color:#fff;font-family:{FONT};font-size:3.2rem;line-height:1.02;margin:12px 0 12px;padding:0;
+  font-weight:500;letter-spacing:-.045em}}
+.hero p {{color:#b9bde3;font-size:1.08rem;margin:0;max-width:720px;line-height:1.55}}
+.chip {{display:inline-block;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+  border-radius:999px;padding:5px 13px;margin:18px 8px 0 0;font-size:.82rem;color:#eef0ff}}
+@media (max-width:640px) {{.hero {{padding:28px 22px}} .hero h1 {{font-size:2.2rem}}}}
+</style>
+<div class="hero"><div class="kicker">{kicker}</div><h1>{title}</h1><p>{text}</p>{chips}</div>""")
+
+
+# ---------------------------------------------------------------- charts
+def style(fig, height=400, x=None, y=None, x_pct=False, y_pct=False, legend=True):
+    fig.update_layout(
+        height=chart_height(height), template="plotly_dark", hovermode="x unified", showlegend=legend,
+        margin=dict(l=10, r=10, t=36, b=10), font=dict(color=INK, size=13, family=FONT),
+        hoverlabel=dict(font_family=FONT, bgcolor="#111639", bordercolor="#2b3366", font_color=INK), legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+    )
+    fig.update_xaxes(title=x, gridcolor=GRID, showgrid=False, linecolor="#2b3263", tickfont_color=MUTED,
+                     tickformat=".0%" if x_pct else None, automargin=True)
+    fig.update_yaxes(title=y, gridcolor=GRID, zeroline=False, tickfont_color=MUTED,
+                     tickformat=".0%" if y_pct else None, automargin=True)
+    return fig
+
+
+def line(fig, series, name, colour, width=2, fmt=":.1f", **kw):
+    fig.add_trace(go.Scatter(x=series.index, y=series, name=name, mode="lines",
+                             line=dict(color=colour, width=width), hovertemplate=f"%{{y{fmt}}}", **kw))
+
+
+def bars(values, names, colours, text, height, x=None, hover="%{y}: %{x:.2f}<extra></extra>"):
+    """Horizontal bars with room for the labels."""
+    fig = go.Figure(go.Bar(x=values, y=names, orientation="h", width=0.55, marker_color=colours, text=text,
+                           textposition="outside", cliponaxis=False, hovertemplate=hover,
+                           marker_cornerradius=4))
+    style(fig, height, x=x, legend=False)
+    low, high = min(min(values), 0), max(max(values), 0)
+    room = max((high - low) * 0.3, 0.001)
+    fig.update_layout(hovermode="closest")
+    fig.update_xaxes(zeroline=True, zerolinecolor="#3a4170", range=[low - (room if low < 0 else 0), high + room])
+    fig.update_yaxes(autorange="reversed")
+    return fig
+
+
+def donut(weights, names, height=300, middle="", colours=None):
+    """Each bank's share of the money, out of 100%. Tiny shares are left out."""
+    keep = [(w, n) for w, n in zip(weights, names) if w >= 0.005]
+    fig = go.Figure(go.Pie(
+        values=[w for w, _ in keep], labels=[n for _, n in keep], hole=0.62, sort=False, direction="clockwise",
+        marker=dict(colors=[(colours or COLOURS)[n] for _, n in keep], line=dict(color=SURFACE, width=2)),
+        texttemplate="%{percent:.0%}", textposition="outside", textfont_size=13,
+        hovertemplate="%{label}: %{percent:.1%}<extra></extra>"))
+    style(fig, height, legend=False)
+    fig.update_layout(margin=dict(l=30, r=30, t=30, b=30), hovermode="closest",
+                      annotations=[dict(text=middle, showarrow=False, font=dict(size=15, color=INK, family=FONT))])
+    return fig
+
+
+def mix(weights, names, height=300, middle=""):
+    """Where the money goes: a donut for up to six banks, sorted bars when there are more."""
+    if len(names) <= FOCUS:
+        return donut(weights, names, height, middle)
+    keep = sorted(((w, n) for w, n in zip(weights, names) if w >= 0.005), reverse=True)
+    fig = bars([w for w, _ in keep], [n for _, n in keep], ACCENT, [f"{w:.0%}" for w, _ in keep],
+               max(height, 26 * len(keep) + 60), hover="%{y}: %{x:.1%}<extra></extra>")
+    fig.update_xaxes(tickformat=".0%")
+    return fig
+
+
+def heat(table, text, scale, height, low=None, high=None, middle=None, hover="%{y}, %{x}: %{text}<extra></extra>"):
+    text = [[str(t).replace("-", "−") for t in row] for row in text]  # a wider, clearer minus sign
+    fig = go.Figure(go.Heatmap(z=table.values, x=[str(c) for c in table.columns], y=[str(i) for i in table.index],
+                               text=text, texttemplate="%{text}", colorscale=scale, zmin=low, zmax=high, zmid=middle,
+                               showscale=False, xgap=2, ygap=2, hovertemplate=hover, hoverongaps=False))
+    style(fig, height, legend=False)
+    # Column names sit on top, so leave room above them for the chart's toolbar
+    fig.update_layout(hovermode="closest", margin=dict(l=10, r=10, t=60, b=10))
+    fig.update_xaxes(type="category", side="top")
+    fig.update_yaxes(type="category", autorange="reversed", showgrid=False)
+    return fig
+
+
+DIVERGING = [[0, "#dc3c3d"], [0.5, "#2a2f52"], [1, "#338ced"]]
+SEQUENTIAL = [[0, "#141a45"], [1, "#519ced"]]
+
+
+def show(fig, key=None):
+    st.plotly_chart(fig, width="stretch", key=key,
+                    config={"displaylogo": False, "displayModeBar": not is_phone(), "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"]})

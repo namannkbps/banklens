@@ -1,0 +1,14 @@
+{
+ "rates": {
+  "Govt bond to 2029": 6.8479,
+  "Govt bond to 2031": 7.0633,
+  "Govt bond to 2036": 7.2049,
+  "Govt bond to 2041": 7.3698,
+  "Govt bond to 2056": 7.6353,
+  "91-day T-bill": 6.1342,
+  "182-day T-bill": 6.64,
+  "364-day T-bill": 6.73
+ },
+ "as_on": "December 16, 2026",
+ "fetched": "2026-12-17"
+}

@@ -1,0 +1,27 @@
+[theme]
+base = "dark"
+primaryColor = "#8b93ff"
+backgroundColor = "#070a1f"
+secondaryBackgroundColor = "#111639"
+textColor = "#e9ebff"
+borderColor = "#232a5c"
+linkColor = "#aab0ff"
+font = "'DM Sans':https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap, sans-serif"
+headingFont = "'DM Sans':https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap, sans-serif"
+headingFontWeights = [500, 500, 500, 500, 500, 500]
+baseRadius = "0.9rem"
+buttonRadius = "full"
+metricValueFontWeight = 500
+showSidebarBorder = false
+chartCategoricalColors = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"]
+
+[theme.sidebar]
+backgroundColor = "#0b0f2b"
+secondaryBackgroundColor = "#151b45"
+textColor = "#dfe2ff"
+primaryColor = "#aab0ff"
+borderColor = "#1f2654"
+linkColor = "#c3c7ff"
+
+[browser]
+gatherUsageStats = false

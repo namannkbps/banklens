@@ -1,0 +1,33 @@
+{
+  "mentor": {
+    "name": "Dr. Neha Chhabra Roy",
+    "role": "Faculty mentor"
+  },
+  "course": "MBA, Trimester V · Financial Analytics · NMIMS Bangalore",
+  "members": [
+    {
+      "name": "Mehak Gupta",
+      "email": "guptamehak44@gmail.com",
+      "college": "mehak.gupta240@nmims.in",
+      "linkedin": "https://www.linkedin.com/in/mehak-gupta-77281423a"
+    },
+    {
+      "name": "Naman Bhandari",
+      "email": "namannkbps@gmail.com",
+      "college": "naman.bhandari093@nmims.in",
+      "linkedin": "https://www.linkedin.com/in/namanbhandari24/"
+    },
+    {
+      "name": "Sujal Jain",
+      "email": "sujaljain3982@gmail.com",
+      "college": "sujal.jain097@nmims.in",
+      "linkedin": "https://www.linkedin.com/in/sujal-jain/"
+    },
+    {
+      "name": "Shubh Raghav",
+      "email": "raghavshubh7@gmail.com",
+      "college": "shubh.raghav725@nmims.in",
+      "linkedin": "https://www.linkedin.com/in/shubh-raghav-35b1b0222"
+    }
+  ]
+}

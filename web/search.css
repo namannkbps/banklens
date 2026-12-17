@@ -1,0 +1,44 @@
+/* BankLens top-bar search. Hidden on the home page, which has its own search. */
+#ft-topsearch {position: fixed; top: 12px; right: 120px; z-index: 1000002; height: 36px; display: flex; align-items: center;
+  font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif; color: #eef0ff; --w: 260px}
+body:has(.ft) #ft-topsearch {display: none}
+#ft-topsearch svg {width: 16px; height: 16px; flex: none}
+#ft-topsearch .ts-open {display: none; width: 36px; height: 36px; border-radius: 10px; place-items: center;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); color: #d7ff3f; cursor: pointer}
+#ft-topsearch .ts-field {display: flex; align-items: center; gap: 8px; width: var(--w); padding: 7px 12px; border-radius: 10px;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); color: #8186b0; margin: 0;
+  transition: width .3s cubic-bezier(.2,.8,.2,1), border-color .2s, background .2s}
+#ft-topsearch .ts-field svg {color: #d7ff3f}
+#ft-topsearch.wide .ts-field {width: max(var(--w), 320px); border-color: rgba(215,255,63,.55); background: #0c1133}
+#ft-topsearch input {flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #eef0ff; font: inherit; font-size: .9rem; padding: 0}
+#ft-topsearch input::placeholder {color: #8186b0}
+#ft-topsearch kbd {font-size: .7rem; font-weight: 600; color: #8186b0; border: 1px solid rgba(255,255,255,.14); border-radius: 6px; padding: 0 6px}
+#ft-topsearch.wide kbd {opacity: 0}
+#ft-topsearch.busy .ts-field {opacity: .5}
+#ft-topsearch .ts-list {position: absolute; right: 0; top: calc(100% + 8px); width: max(var(--w), 360px); display: none; padding: 6px;
+  border-radius: 14px; background: #0c1133; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 30px 80px -20px rgba(0,0,0,.85);
+  max-height: min(440px, 70vh); overflow: auto}
+#ft-topsearch.open .ts-list {display: block; animation: ft-ts-drop .18s ease-out}
+@keyframes ft-ts-drop {from {opacity: 0; transform: translateY(-4px)}}
+#ft-topsearch .ts-h {padding: 8px 10px 6px; font-size: .68rem; letter-spacing: .2em; text-transform: uppercase; color: #8186b0}
+#ft-topsearch .ts-row {display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; padding: 9px 10px;
+  border-radius: 10px; cursor: pointer}
+#ft-topsearch .ts-row.on, #ft-topsearch .ts-row:hover {background: rgba(255,255,255,.07)}
+#ft-topsearch .ts-row b {display: block; font-weight: 600; font-size: .92rem; color: #eef0ff}
+#ft-topsearch .ts-row span {font-size: .74rem; color: #8186b0}
+#ft-topsearch .ts-row em {font-style: normal; text-align: right; font-variant-numeric: tabular-nums; font-size: .88rem; color: #eef0ff}
+#ft-topsearch .ts-row small {display: block; font-size: .72rem}
+#ft-topsearch .ts-row small.up {color: #53c556}
+#ft-topsearch .ts-row small.down {color: #ff7b7b}
+
+/* Not enough room beside the menu: show a search button that opens the box */
+#ft-topsearch.tight .ts-open {display: grid}
+#ft-topsearch.tight .ts-field {position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 0; padding: 0;
+  border-width: 0; overflow: hidden; opacity: 0; pointer-events: none}
+#ft-topsearch.tight.wide .ts-field {width: min(320px, calc(100vw - 32px)); padding: 7px 12px; border-width: 1px; opacity: 1; pointer-events: auto}
+#ft-topsearch.tight .ts-list {width: min(360px, calc(100vw - 32px))}
+/* Phones: the open box and its list span the screen, inside its edges */
+@media (max-width: 640px) {
+  #ft-topsearch.wide .ts-field {position: fixed; left: 12px; right: 12px; top: 12px; transform: none; width: auto}
+  #ft-topsearch .ts-list {position: fixed; left: 12px; right: 12px; top: 60px; width: auto}
+}
