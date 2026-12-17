@@ -248,7 +248,7 @@ export default function (component) {
   <nav class="tabbar">
     <a href="#ft-top" data-t="ft-top">${ICON.home}Home</a><a href="#ft-universe" data-t="ft-universe">${ICON.orbit}Banks</a>
     <a href="#ft-dash" data-t="ft-dash">${ICON.chart}Live</a><a href="#ft-journey" data-t="ft-journey">${ICON.route}Steps</a>
-    <a href="#ft-grow" data-t="ft-grow">${ICON.coins}Grow</a></nav>
+    <a href="#ft-grow" data-t="ft-grow">${ICON.coins}Grow</a><a href="#ft-top" class="tsearch">${ICON.search}Search</a></nav>
   <a class="fab" data-need="2" data-go="${esc(steps[0].pages[0].p)}">Analyse <span class="fabn"></span> ${ICON.arrow.replace("<svg", '<svg width="16" height="16"')}</a>
   <div class="toast"></div>`;
 
@@ -728,6 +728,12 @@ export default function (component) {
   // ------------------------------------------------------------ scroll: progress, parallax, the dashboard tilt
   const progress = $(".progress"), planet = $(".planet"), app = $(".app"), fab = $(".fab");
   const tabs = $$(".tabbar a"), navLinks = $$(".pill .links a");
+  // The phone's Search tab: back to the top and straight into the search box
+  on($(".tabbar .tsearch"), "click", (e) => {
+    e.preventDefault();
+    scroller.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => { const box = $(".hero-s input"); if (box) box.focus({ preventScroll: true }); }, 550);
+  });
   const onScroll = () => {
     const st = scroller.scrollTop, vh = scroller.clientHeight, max = scroller.scrollHeight - vh;
     progress.style.transform = `scaleX(${clamp(st / (max || 1))})`;

@@ -475,7 +475,7 @@ body:has(.ft) [data-testid="stElementContainer"]:has(.ft) {animation: none !impo
   border-radius: 24px; background: rgba(13,17,48,.88); border: 1px solid var(--line2); backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px); box-shadow: 0 18px 50px rgba(0,0,0,.5); justify-content: space-around}
 .ft.phone.framed .tabbar {left: calc(50% - 195px); width: 390px; bottom: 44px}
-.ft.phone .tabbar a {display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 8px; border-radius: 14px;
+.ft.phone .tabbar a {display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; flex: 1; min-width: 0; border-radius: 14px;
   font-size: .66rem; color: var(--mute); min-width: 56px; transition: color .2s, background .2s}
 .ft.phone .tabbar a svg {width: 20px; height: 20px}
 .ft.phone .tabbar a.on {color: var(--ink); background: rgba(255,255,255,.07)}

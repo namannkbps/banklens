@@ -714,6 +714,9 @@ def next_step(path):
     paths = [p for _, p, *_ in STORY]
     i = paths.index(path)
     if is_phone():
+        nxt = f" Next up: **{STORY[i + 1][2]}**, {STORY[i + 1][4][0].lower()}{STORY[i + 1][4][1:]}" if i + 1 < len(STORY) else ""
+        st.caption(nxt.strip() or "The end of the journey. Go back to the home page to try other banks.")
+        st.caption("Sources: " + sources(st.session_state.get("_source", "")))
         with st.container(key="appbar"):
             back, where, forward = st.columns([1, 1.2, 1], vertical_alignment="center")
             if i > 0:
@@ -867,4 +870,6 @@ SEQUENTIAL = [[0, "#141a45"], [1, "#519ced"]]
 
 def show(fig, key=None):
     st.plotly_chart(fig, width="stretch", key=key,
-                    config={"displaylogo": False, "displayModeBar": not is_phone(), "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"]})
+                    config={"displaylogo": False, "displayModeBar": True,
+                            "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"] + (
+                                ["zoom2d", "pan2d", "zoomIn2d", "zoomOut2d"] if is_phone() else [])})
