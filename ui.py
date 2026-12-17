@@ -463,7 +463,10 @@ CURSOR_JS = """
 (() => {
   if (window.__ftCursor || !matchMedia("(pointer: fine)").matches) return;
   window.__ftCursor = true;
-  const doc = window.parent && window.parent.document ? window.parent.document : document;
+  // The app's own page. On streamlit.app the app sits in a frame, so never draw in the page around it.
+  let doc = document;
+  if (!doc.querySelector("[data-testid=stApp]")) { try { if (window.parent.document.querySelector("[data-testid=stApp]")) doc = window.parent.document; } catch (e) { /* other site */ } }
+  if (doc.getElementById("ftc-dot")) return;
   const dot = doc.createElement("div"), ring = doc.createElement("div");
   dot.id = "ftc-dot"; ring.id = "ftc-ring"; doc.body.append(dot, ring);
   const pos = {x: -100, y: -100, rx: -100, ry: -100};

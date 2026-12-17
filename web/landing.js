@@ -250,6 +250,17 @@ export default function (component) {
     <a href="#ft-dash" data-t="ft-dash">${ICON.chart}Live</a><a href="#ft-journey" data-t="ft-journey">${ICON.route}Steps</a>
     <a href="#ft-grow" data-t="ft-grow">${ICON.coins}Grow</a><a href="#ft-top" class="tsearch">${ICON.search}Search</a></nav>
   <a class="fab" data-need="2" data-go="${esc(steps[0].pages[0].p)}">Analyse <span class="fabn"></span> ${ICON.arrow.replace("<svg", '<svg width="16" height="16"')}</a>
+  <button class="sidetab" type="button" aria-label="Open the menu" aria-expanded="false"><span class="bars"><i></i><i></i><i></i></span><span class="lbl">Menu</span></button>
+  <div class="sidescrim"></div>
+  <aside class="sidemenu" aria-label="All pages" aria-hidden="true">
+    <div class="smhead"><span class="logo">${ICON.lens}<span>Bank<b>Lens</b></span></span>
+      <button class="smclose" type="button" aria-label="Close the menu">${ICON.x}</button></div>
+    <div class="smbody">
+      <a class="smhome" href="#ft-top">${ICON.home}<div><b>Home</b><span>This page: every bank, live</span></div></a>
+      ${(D.menu || []).map((g, gi) => `<div class="smgroup" style="--i:${gi}"><h6>${esc(g.s)}</h6>
+        ${g.pages.map((p) => `<a class="smlink" data-go="${esc(p.p)}">${ICON[PAGE_ICON[p.t] || "chart"]}<div><b>${esc(p.t)}</b><span>${esc(p.x)}</span></div></a>`).join("")}</div>`).join("")}
+    </div>
+  </aside>
   <div class="toast"></div>`;
 
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
@@ -746,6 +757,18 @@ export default function (component) {
   // ------------------------------------------------------------ scroll: progress, parallax, the dashboard tilt
   const progress = $(".progress"), planet = $(".planet"), app = $(".app"), fab = $(".fab");
   const tabs = $$(".tabbar a"), navLinks = $$(".pill .links a");
+  // The left-hand menu: a tab on the left edge slides out every step and page
+  const sideTab = $(".sidetab"), sideMenu = $(".sidemenu");
+  const setMenu = (open) => {
+    root.classList.toggle("menu-open", open);
+    sideTab.setAttribute("aria-expanded", String(open));
+    sideMenu.setAttribute("aria-hidden", String(!open));
+  };
+  on(sideTab, "click", (e) => { e.preventDefault(); setMenu(!root.classList.contains("menu-open")); });
+  on($(".sidescrim"), "click", () => setMenu(false));
+  on($(".smclose"), "click", (e) => { e.preventDefault(); setMenu(false); });
+  on($(".smhome"), "click", () => setMenu(false));
+  on(document, "keydown", (e) => { if (e.key === "Escape" && root.classList.contains("menu-open")) setMenu(false); });
   // The phone's Search tab: back to the top and straight into the search box
   on($(".tabbar .tsearch"), "click", (e) => {
     e.preventDefault();

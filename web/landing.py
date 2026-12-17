@@ -67,6 +67,20 @@ def market_summary(last_day, rf):
     return {"banks": banks, "wk": pack(weekly), "dy": pack(daily), "asof": f"{closes.index[-1]:%d %B %Y}"}
 
 
+# The left-hand menu: the same five steps and pages as the app's own menu
+SHORT = {"2 · How they move together": "2 · Move together", "4 · Put your money to work": "4 · Invest"}
+
+
+def _menu():
+    groups = []
+    for section, path, title, _, text in ui.STORY[1:]:
+        name = SHORT.get(section, section)
+        if not groups or groups[-1]["s"] != name:
+            groups.append({"s": name, "pages": []})
+        groups[-1]["pages"].append({"t": title, "p": path, "x": text})
+    return groups
+
+
 # One plain line for each page that uses a technical method, shown under its link on the website
 PLAIN = {
     "Risk Forecast": "GARCH = how jumpy a share is today. VaR = a loss so big it should happen on only 1 day in 20.",
@@ -116,7 +130,7 @@ def show():
     payload = {
         **data, "picks": [b for b in st.session_state.get("banks") or [] if b in names], "largest": largest,
         "profile": "views/bank.py", "quick": quick, "groups": ["Private", "Government", "Small finance"],
-        "story": story, "planner": "views/planner.py", "pages": [{"t": t, "p": p} for _, p, t, _, _ in ui.STORY], "rf": rf, "most": ui.MOST,
+        "story": story, "planner": "views/planner.py", "pages": [{"t": t, "p": p} for _, p, t, _, _ in ui.STORY], "menu": _menu(), "rf": rf, "most": ui.MOST,
         "view": ui.detected_view(), "phone_width": ui.PHONE_WIDTH, "live": live, "team": _team(),
     }
     component(key="landing", data=payload, on_action_change=_act)
