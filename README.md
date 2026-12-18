@@ -65,12 +65,13 @@ streamlit run app.py
 | `.streamlit/config.toml` | Colours and fonts |
 | `data/prices_snapshot.csv` | Saved prices, used only if Yahoo Finance is unavailable |
 | `data/fundamentals_snapshot.json` | Saved company figures, used only if Yahoo Finance is unavailable |
+| `data/bank_health.json` | NPA, CASA, NIM, ROA and capital adequacy for the group's four banks, from their own Q2 FY27 results, with source links. Updated by hand each quarter |
 | `data/german_credit.csv` | The German Credit data in words (Statlog German Credit Data, H. Hofmann, 1994, UCI Machine Learning Repository, CC BY 4.0). Rebuild it from the UCI file with `python credit.py german.data` |
 | `rates.py` | The risk-free rate, live from the RBI home page (T-bill and government bond yields), with `data/rates_snapshot.json` as the saved copy |
 | `trading.py` | The 21 trading rules: each turns daily prices (and highs, lows and volume) into buy and sell signals |
 | `credit.py` | Credit scoring: decoding the UCI file, the three models, cost of mistakes, tree rules and the fairness table |
 
-Prices come from Yahoo Finance and are adjusted for dividends and splits. Yahoo does not publish bad loans (NPA), CASA or capital adequacy, so the screener leaves those out. A bank listed recently has a shorter history; when one is chosen, every page starts from its listing day.
+Prices come from Yahoo Finance and are adjusted for dividends and splits. Yahoo does not publish bad loans (NPA), CASA or capital adequacy, so the screener leaves those out; for the group's four banks they come from `data/bank_health.json`. A bank listed recently has a shorter history; when one is chosen, every page starts from its listing day.
 
 This is a class project, not investment advice. Released under the MIT licence (see `LICENSE`).
 
@@ -89,6 +90,19 @@ The wording lives in `ui.TERMS` (and `ui.RULES` for the trading rules), so it is
 | German Credit borrowers | UCI Machine Learning Repository (daily) | `data/german_credit.csv` |
 
 The home page also shows the **last trading day**: the best-performing bank with its chart, the top 5 gainers and losers, how many banks rose or fell, and the most traded bank, the best over 5 days and the one closest to its 52-week high. A **Start here** section says what BankLens is and is not, and the three moves to use it. A **Menu** tab on the left edge is the one place that lists all five steps and their pages; each step on the home page opens the Menu at that step.
+
+More on the home page and pages:
+
+- **Our group's banks**: one tap picks YES Bank, Federal Bank, Kotak Mahindra Bank and IndusInd Bank (also under Change setup).
+- **Heat map**: every listed bank as a tile, sized by market value and coloured by the day's move. Tap a tile for the bank's profile.
+- **Bank Nifty benchmark**: a dotted line on the growth charts, and a "Beat Bank Nifty by" column on Compare Banks.
+- **Banking health**: Gross and Net NPA, CASA, NIM, ROA and capital adequacy for the group's four banks, for the quarter to 30 September 2026 (Q2 FY27), with links to each bank's results (`data/bank_health.json`). Shown on Compare Banks and the bank profile. Yahoo Finance does not carry these, so update the file by hand each quarter.
+- **Dates coming up**: next results date and last or next ex-dividend date on each bank profile, from Yahoo Finance's calendar.
+- **How accurate?**: Forecasting and Machine Learning each open with a card comparing the best model with a coin flip, scored only on days the models never saw.
+- **Methods**: one page with every model, what it does, its formula in one line and the page that uses it (from the Menu or any page's footer).
+- **Shareable links**: the banks you pick go into the page address (for example `?banks=YESBANK,FEDERALBNK,KOTAKBANK,INDUSINDBK`), so a copied link opens with the same banks.
+- **PDF report**: Final Verdict downloads the report as a PDF as well as a web page.
+- **Freshness note**: if Yahoo has not yet published the latest day's closing prices, the sources line says so and names the day shown.
 
 Search any bank from the home page, or type into the search box in the top bar of any page, for a one-page profile. Nothing is pre-picked: until a visitor chooses banks, pages show the four largest as a marked example. The setup line at the top of each page shows a green dot when the numbers are live; each page's closing card links to its sources. Banks, period, rate and offline mode are under **Change setup**.
 

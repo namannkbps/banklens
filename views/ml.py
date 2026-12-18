@@ -40,6 +40,15 @@ st.info(f"Tested on **{out['test_days']} days** from {out['test_start']:%d %B %Y
         f"**{ui.pct(out['baseline'], 0)}** of the time"
         + (", so the models found **no real edge**." if edge < 0.02 else f", so the edge is **{edge * 100:.0f} points**."))
 
+with st.container(border=True, key="honest"):
+    st.markdown(f"**How accurate is this?** Every score below is on {out['test_days']} days the models never saw")
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Best model", ui.pct(results[best]["Accuracy"], 0), best, delta_color="off")
+    k2.metric("Always guess the common day", ui.pct(out["baseline"], 0), "the bar to beat", delta_color="off")
+    k3.metric("A coin flip", "50%", "pure guessing", delta_color="off")
+    st.caption("Calling tomorrow's direction right about half the time is normal: daily share moves are close to random. "
+               "An edge of a few points can vanish once trading costs are paid (see 'Would it make money?').")
+
 for col, name in zip(ui.grid(3, 3, 2), predict.MODELS):
     r = results[name]
     col.metric(name, ui.pct(r["Accuracy"], 0), f"{(r['Accuracy'] - out['baseline']) * 100:+.1f} points vs guessing",

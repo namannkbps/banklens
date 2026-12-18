@@ -43,6 +43,8 @@ year = price[price.index > price.index[-1] - pd.DateOffset(years=1)]
 high, low = high or float(year.max()), low or float(year.min())
 where = 0 if high == low else (price.iloc[-1] - low) / (high - low)
 cap = fig_of("Market cap (₹ cr)")
+# Results and dividend dates from Yahoo Finance's calendar (skipped in offline mode)
+dates = {} if st.session_state.get("offline") else ui.coming_up(core.BANKS[bank])
 *head, last = bank.split()
 with st.container(key="pagehead"):
     st.html(f"""<div class="ph"><div class="ph-row"><span class="ph-kick">Bank profile · {kind} bank · NSE: {ticker[bank]}</span></div>
@@ -51,7 +53,8 @@ with st.container(key="pagehead"):
 <span class="m">on {price.index[-1]:%d %b %Y}</span></div>
 <div class="pf-range"><span>52-week low ₹{low:,.0f}</span><div class="bar"><i style="left:{where * 100:.0f}%"></i></div><span>high ₹{high:,.0f}</span></div>
 <div class="pf-facts">{f'<span><b>₹{cap:,.0f} cr</b> market value</span>' if cap else ''}
-<span><b>{price.index[0]:%b %Y}</b> prices since</span><span><b>{len(names)}</b> banks to compare with</span></div></div>""")
+<span><b>{price.index[0]:%b %Y}</b> prices since</span><span><b>{len(names)}</b> banks to compare with</span>
+{"".join(f'<span><b>{v}</b> {k.lower()}</span>' for k, v in dates.items())}</div></div>""")
     move = st.container(horizontal=True, gap="small", key="profilemoves")
     mine = ui.chosen()
     if bank in mine:
@@ -158,6 +161,10 @@ else:
             fig = go.Figure(go.Bar(x=series.index, y=series.values, marker_color=ui.PALETTE[0], marker_cornerradius=4,
                                    hovertemplate=f"{item}: ₹%{{y:,.0f}} cr<extra></extra>"))
             ui.show(ui.style(fig, 280, y=f"{item} (₹ crore)", legend=False))
+
+if not ui.health_table([bank], "Banking health, from its own results"):
+    st.caption(f"Bad loans (NPA), CASA, capital adequacy and margins from the banks' own results are included for "
+               f"{', '.join(ui.GROUP)}. Yahoo Finance does not carry them for other banks.")
 
 # ---------------------------------------------------------------- 4. what the trading rules say
 st.subheader("What 21 trading rules say today")

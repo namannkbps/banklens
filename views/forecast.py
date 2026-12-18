@@ -1,3 +1,4 @@
+import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -30,10 +31,28 @@ winner = table.index[0]
 naive_error = table.loc[predict.NAIVE, "Average error (%)"]
 beat = [m for m in table.index if m != predict.NAIVE and table.loc[m, "Average error (%)"] < naive_error]
 
+# Direction: on each hidden test day, did the model say up or down from where the test began, and was it right?
+start = prices[prices.index < past.index[0]].iloc[-1]
+actual = np.sign(prices.reindex(past.index) - start)
+right = {m: float((np.sign(past[m] - start) == actual).mean()) for m in table.index if m != predict.NAIVE}
+table["Direction right"] = [right.get(m, np.nan) for m in table.index]
+
 st.info(f"Over the last {horizon} trading days, **{winner}** came closest, missing by **"
         f"{ui.pct(table.loc[winner, 'Average error (%)'])}** a day on average. "
         + (f"Only **{len(beat)} of {len(table) - 1}** models beat simply assuming the price stays where it is."
            if len(beat) < len(table) - 1 else "Every model beat simply assuming the price stays where it is."))
+
+with st.container(border=True, key="honest"):
+    st.markdown("**How accurate are these forecasts?** Scored only on the "
+                f"{horizon} days hidden from the models")
+    sharp = max(right, key=right.get) if right else None
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Closest model", winner, f"off by {ui.pct(table.loc[winner, 'Average error (%)'])} a day", delta_color="off")
+    if sharp:
+        k2.metric("Best at direction", ui.pct(right[sharp], 0), f"{sharp}: up or down called right", delta_color="off")
+    k3.metric("A coin flip", "50%", "what pure guessing gets", delta_color="off")
+    st.caption("A model only helps if it beats both the coin flip and 'tomorrow = today'. Over a few weeks, most don't: "
+               "share prices move mostly on news no model can see.")
 
 default = [winner] + ([predict.NAIVE] if winner != predict.NAIVE else [table.index[1]])
 picked = st.pills("Models on the chart", list(table.index), selection_mode="multi", default=default,
@@ -60,10 +79,13 @@ st.subheader("The scoreboard")
 shown = table.copy()
 shown["Average error (%)"] *= 100
 shown["Change from today"] *= 100
+shown["Direction right"] *= 100
 st.dataframe(shown, width="stretch", column_config={
     "Typical error (₹)": st.column_config.NumberColumn(format="₹%.2f", help="Root mean squared error"),
     "Forecast (₹)": st.column_config.NumberColumn(format="₹%.2f", help=f"Price expected in {horizon} trading days"),
-    **ui.percent_columns(["Average error (%)", "Change from today"], 2)})
+    **ui.percent_columns(["Average error (%)", "Change from today"], 2),
+    "Direction right": st.column_config.NumberColumn(
+        format="%.0f%%", help="Share of hidden test days where the model got the direction from the test's first day right. A coin flip gets about 50%.")})
 ui.download(shown.round(3), "forecasts")
 st.subheader("Is the price random?")
 ui.explain("random")

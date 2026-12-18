@@ -1,4 +1,10 @@
 """Shared pieces for the pages: data loading, colours, chart style and the page order."""
+import json
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -17,6 +23,9 @@ BLUE, RED, GREEN, PALE, ACCENT = "#338ced", "#ff6b6b", "#53c556", "#3a4170", "#8
 SURFACE, LIME = "#070a1f", "#d7ff3f"
 FONT = "DM Sans, Segoe UI, sans-serif"
 MOST = 20  # most banks to study at once
+# Our group's four banks (YES Bank was assigned to us; the other three are its peers in the project)
+GROUP = ["YES Bank", "Federal Bank", "Kotak Mahindra Bank", "IndusInd Bank"]
+GROUP_NAME = "Our group's banks"
 FOCUS = 6  # most banks on a page that draws one coloured line per bank (the palette has six safe colours)
 
 
@@ -667,14 +676,108 @@ YAHOO = "https://finance.yahoo.com/quote/%5ENSEBANK/"
 RBI = "https://www.rbi.org.in/"
 
 
+def expected_day(now=None):
+    """The last day the NSE should have closing prices for: today after 4 pm on a weekday, else the weekday before.
+    Market holidays are not known here, so on a holiday this is one day too late (the note below says so)."""
+    now = now or datetime.now(ZoneInfo("Asia/Kolkata"))
+    day = now.date() if now.hour >= 16 else now.date() - timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
+
+
+def freshness(last):
+    """A plain note when the newest closing prices are not out yet, or '' when the prices are up to date."""
+    if st.session_state.get("offline"):
+        return ""
+    want, last = expected_day(), pd.Timestamp(last).date()
+    if last >= want:
+        return ""
+    return (f"{want:%A %d %B}'s closing prices are not out on Yahoo Finance yet (or the market was shut that day), "
+            f"so the latest prices shown are from {last:%A %d %B}.")
+
+
 def sources(extra=""):
     """One line naming where this page's numbers come from, each with a link, and whether they are live."""
     raw, live = market()
     found, rates_live = risk_free_rates()
     pick = st.session_state.get("rf_source", rates.DEFAULT)
     state = ":green[● Live]" if live and rates_live else ":orange[● Saved copy]"
+    late = freshness(raw.index[-1])
     return (f"{state} · Prices to {raw.index[-1]:%d %b %Y} from [Yahoo Finance]({YAHOO}) · Risk-free rate "
-            f"{found['rates'].get(pick, 0):.2f}% ({pick}) from [RBI]({RBI})" + (f" · {extra}" if extra else ""))
+            f"{found['rates'].get(pick, 0):.2f}% ({pick}) from [RBI]({RBI})" + (f" · {extra}" if extra else "")
+            + (f" · {late}" if late else ""))
+
+
+# ---------------------------------------------------------------- banking health, from the banks' own results
+@st.cache_data
+def health():
+    """NPA, CASA, NIM, ROA and capital adequacy for our group's banks, collected by hand from their results."""
+    return json.loads((Path(__file__).parent / "data" / "bank_health.json").read_text(encoding="utf-8"))
+
+
+def health_table(banks, title="Banking health, from the banks' own results"):
+    """The figures banks are judged on, for whichever of `banks` we have them for. Shows nothing for the rest."""
+    data = health()
+    have = [b for b in banks if b in data["banks"]]
+    if not have:
+        return False
+    st.subheader(title)
+    rows = {}
+    for b in have:
+        rows[b] = {m: data["banks"][b].get(m) for m in data["measures"]}
+    table = pd.DataFrame(rows).T
+    best = {m: (table[m].idxmin() if info["better"] == "lower" else table[m].idxmax())
+            for m, info in data["measures"].items() if table[m].notna().any()}
+
+    def mark(column):
+        if len(have) < 2 or column.name not in best:
+            return [""] * len(column)
+        return ["background-color: rgba(215,255,63,.16); font-weight: 600" if b == best[column.name] else ""
+                for b in column.index]
+
+    st.dataframe(table.style.apply(mark), width="stretch", column_config={
+        m: st.column_config.NumberColumn(f"{m} ({'lower' if info['better'] == 'lower' else 'higher'} is better)",
+                                         format="%.2f%%", help=info["means"])
+        for m, info in data["measures"].items()})
+    st.caption(f"For the quarter to {data['as_of']} ({data['quarter']}). "
+               + ("The best bank on each measure is highlighted. " if len(have) > 1 else "")
+               + "Yahoo Finance does not carry these, so they were collected by hand from each bank's results.")
+    with st.expander("What these mean, and where they come from"):
+        st.markdown("\n".join(f"- **{m}:** {info['means']}" for m, info in data["measures"].items()))
+        for b in have:
+            entry = data["banks"][b]
+            links = " · ".join(f"[{name}]({url})" for name, url in entry["sources"])
+            st.markdown(f"**{b}:** {links}" + (f"\n\n> {entry['note']}" if entry.get("note") else ""))
+    for b in have:
+        note = data["banks"][b].get("note", "")
+        if b == "YES Bank" and note:
+            st.warning(f"**{b}:** {note}", icon=":material/gavel:")
+    return True
+
+
+# ---------------------------------------------------------------- dates coming up
+@st.cache_data(ttl=12 * 3600, show_spinner=False)
+def coming_up(ticker):
+    """Next results date and ex-dividend date from Yahoo Finance's calendar, as text. Empty if Yahoo has none."""
+    import yfinance as yf
+    try:
+        cal = yf.Ticker(ticker).calendar or {}
+    except Exception:
+        return {}
+    out, today = {}, datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    earnings = cal.get("Earnings Date") or []
+    earnings = [d for d in (earnings if isinstance(earnings, list) else [earnings]) if hasattr(d, "year")]
+    future = [d for d in earnings if d >= today]
+    if future:
+        out["Next results"] = f"{min(future):%d %b %Y}"
+    ex = cal.get("Ex-Dividend Date")
+    if hasattr(ex, "year"):
+        out["Last ex-dividend date" if ex < today else "Next ex-dividend date"] = f"{ex:%d %b %Y}"
+    pay = cal.get("Dividend Date")
+    if hasattr(pay, "year") and pay >= today:
+        out["Dividend paid on"] = f"{pay:%d %b %Y}"
+    return out
 
 
 def title(text, tag="", source=""):
@@ -720,6 +823,7 @@ def next_step(path):
         nxt = f" Next up: **{STORY[i + 1][2]}**, {STORY[i + 1][4][0].lower()}{STORY[i + 1][4][1:]}" if i + 1 < len(STORY) else ""
         st.caption(nxt.strip() or "The end of the journey. Go back to the home page to try other banks.")
         st.caption("Sources: " + sources(st.session_state.get("_source", "")))
+        st.page_link("views/methods.py", label="All methods and formulas", icon=":material/menu_book:")
         with st.container(key="appbar"):
             back, where, forward = st.columns([1, 1.2, 1], vertical_alignment="center")
             if i > 0:
@@ -745,6 +849,7 @@ def next_step(path):
         if i + 1 < len(STORY):
             _link(move, STORY[i + 1][1], f"Go to {STORY[i + 1][2]}", "fnext", ":material/arrow_forward:", right=True)
         _link(move, STORY[0][1], "Home", "fhome", ":material/home:")
+        _link(move, "views/methods.py", "All methods", "fmethods", ":material/menu_book:")
 
 
 # ---------------------------------------------------------------- text
@@ -810,9 +915,12 @@ def style(fig, height=400, x=None, y=None, x_pct=False, y_pct=False, legend=True
     return fig
 
 
-def line(fig, series, name, colour, width=2, fmt=":.1f", **kw):
+def line(fig, series, name, colour, width=2, fmt=":.1f", dash=None, **kw):
+    """One line on a chart. The Bank Nifty benchmark is always dotted, so it never looks like a bank."""
+    if dash is None and str(name).startswith(core.INDEX):
+        dash = "dot"
     fig.add_trace(go.Scatter(x=series.index, y=series, name=name, mode="lines",
-                             line=dict(color=colour, width=width), hovertemplate=f"%{{y{fmt}}}", **kw))
+                             line=dict(color=colour, width=width, dash=dash), hovertemplate=f"%{{y{fmt}}}", **kw))
 
 
 def bars(values, names, colours, text, height, x=None, hover="%{y}: %{x:.2f}<extra></extra>"):

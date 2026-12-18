@@ -22,11 +22,24 @@ sections = {}
 for section, path, title, icon, _ in ui.STORY:
     sections.setdefault(SHORT.get(section, section), []).append(st.Page(path, title=title, icon=icon, default=path == ui.STORY[0][1]))
 sections[""].append(st.Page("views/bank.py", title="Bank profile", icon=":material/search:", visibility="hidden"))
+sections[""].append(st.Page("views/methods.py", title="Methods", icon=":material/menu_book:", visibility="hidden"))
 page = st.navigation(sections, position="top")
 ui.look(phone)
 
 def use_set(banks):
     st.session_state["banks"] = banks
+
+
+# Shareable links: the banks a visitor picks ride in the page address (?banks=YESBANK,FEDERALBNK,...),
+# so a link sent to someone else opens with the same banks. No sign-up, nothing stored.
+TICKER = {b: t.replace(".NS", "") for b, t in core.BANKS.items()}
+FROM_TICKER = {t: b for b, t in TICKER.items()}
+if "_link_read" not in st.session_state:
+    st.session_state["_link_read"] = True
+    wanted = [FROM_TICKER.get(t.strip().upper()) for t in st.query_params.get("banks", "").split(",") if t.strip()]
+    wanted = list(dict.fromkeys(b for b in wanted if b))[:ui.MOST]
+    if len(wanted) >= 2 and not st.session_state.get("banks"):
+        st.session_state["banks"] = wanted
 
 
 # One slim setup line at the top of every page, in place of a sidebar full of settings.
@@ -40,14 +53,16 @@ with st.container(key="setup"):
     summary, change = st.columns([5, 1.1], vertical_alignment="center")
     with change.popover("Setup" if phone else "Change setup", icon=":material/tune:", width="stretch"):
         banks = st.multiselect(
-            f"Banks to study ({len(names)} listed banks)", names, default=[], key="banks",
+            f"Banks to study ({len(names)} listed banks)", names, key="banks",
             placeholder="Type to search, for example HDFC or SBI",
             max_selections=ui.MOST,
             help=f"Choose 2 to {ui.MOST} banks. Every page uses these. Pages that draw one line per bank show "
                  f"{ui.FOCUS} at a time and let you pick which. Until you choose, the four largest banks are shown as an example.")
         st.caption("Quick picks")
         with st.container(horizontal=True, gap="small"):
-            st.button("Largest 4", on_click=use_set, args=([b for b in core.LARGEST if b in names][:4],), type="primary")
+            st.button(ui.GROUP_NAME, on_click=use_set, args=([b for b in ui.GROUP if b in names],), type="primary",
+                      icon=":material/groups:", help=", ".join(ui.GROUP))
+            st.button("Largest 4", on_click=use_set, args=([b for b in core.LARGEST if b in names][:4],))
             for group, members in core.GROUPS.items():
                 pick = [b for b in members if b in names][:ui.MOST]
                 st.button(group, on_click=use_set, args=(pick,),
@@ -79,6 +94,13 @@ with st.container(key="setup"):
                 st.warning("Yahoo Finance is not responding, so this is a saved copy of the prices.")
     st.session_state["rf"] = round(found["rates"][source], 2)
     ui.assign_colours(ui.chosen())
+    # Keep the page address in step with the banks picked, so the link can be shared
+    mine = [TICKER[b] for b in st.session_state.get("banks") or [] if b in TICKER]
+    if len(mine) >= 2:
+        if st.query_params.get("banks") != ",".join(mine):
+            st.query_params["banks"] = ",".join(mine)
+    elif "banks" in st.query_params:
+        del st.query_params["banks"]
     picked = ui.chosen()
     since = core.listed_since(raw)[picked]
     young = since[since > raw.index[0]]

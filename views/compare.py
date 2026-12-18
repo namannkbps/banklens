@@ -52,6 +52,9 @@ board["Wins"] = [sum(best[m] == b for m in HIGHER) for b in board.index]
 average = pd.concat([board[m].astype(float).rank(ascending=not up) for m, up in HIGHER.items()], axis=1).mean(axis=1)
 board = board.assign(_avg=average).sort_values(["Wins", "_avg"], ascending=[False, True]).drop(columns="_avg")
 board.insert(0, "Rank", range(1, len(board) + 1))
+# The benchmark: did each bank beat the banking sector as a whole?
+index_return = core.performance(core.last_years(market, years), rf)["Yearly return"]
+board["Beat Bank Nifty by"] = board["Yearly return"].astype(float) - index_return
 leader = board.index[0]
 if len(banks) == 2:
     st.info(f"**{leader}** wins {board['Wins'].iloc[0]} of {len(HIGHER)} measures against "
@@ -59,11 +62,14 @@ if len(banks) == 2:
 else:
     st.info(f"Of these {len(banks)} banks, **{leader}** leads, best on {board['Wins'].iloc[0]} of {len(HIGHER)} "
             f"measures over {ui.period_name(years)}.")
+ahead = int((board["Beat Bank Nifty by"] > 0).sum())
+st.caption(f"**Benchmark:** {core.INDEX}, the index of India's biggest banks, returned {ui.pct(index_return)} a year over "
+           f"{ui.period_name(years)}. {ahead} of these {len(board)} banks beat it.")
 
 st.subheader("Scoreboard")
 young = board[board["Since"] > everything.index[-1] - pd.DateOffset(years=years) + pd.Timedelta(days=10)]
 show = board.drop(columns="Since").copy()
-for m in ("Yearly return", "Yearly risk", "Worst fall", "Days with a gain"):
+for m in ("Yearly return", "Yearly risk", "Worst fall", "Days with a gain", "Beat Bank Nifty by"):
     show[m] = show[m].astype(float) * 100
 for m in ("Sharpe ratio", "Beta"):
     show[m] = show[m].astype(float)
@@ -80,11 +86,14 @@ st.dataframe(show.style.apply(highlight), width="stretch", height=min(38 * len(s
     "Rank": st.column_config.NumberColumn(format="%d", width="small"),
     "Wins": st.column_config.ProgressColumn(f"Wins (of {len(HIGHER)})", min_value=0, max_value=len(HIGHER), format="%d"),
     "Sharpe ratio": st.column_config.NumberColumn(format="%.2f"), "Beta": st.column_config.NumberColumn(format="%.2f"),
-    **ui.percent_columns(["Yearly return", "Yearly risk", "Worst fall", "Days with a gain"])})
+    **ui.percent_columns(["Yearly return", "Yearly risk", "Worst fall", "Days with a gain"]),
+    "Beat Bank Nifty by": st.column_config.NumberColumn(
+        format="%+.1f%%", help=f"Yearly return minus {core.INDEX}'s yearly return over the same period. Above 0 beat it.")})
 st.caption("The best bank on each measure is highlighted. Rank: most wins first, then the better all-round placing. "
            "Beta is how much a bank moves when Bank Nifty moves 1%." +
            (f" {', '.join(young.index)} listed recently, so measured over a shorter time." if len(young) else ""))
 ui.explain("beta")
+ui.health_table(list(board.index))
 
 # ---------------------------------------------------------------- charts: up to six banks, each in its own colour
 drawn = ui.focus(list(board.index), ui.FOCUS) if len(banks) > ui.FOCUS else list(board.index)
@@ -100,7 +109,10 @@ st.subheader("Growth of ₹100")
 fig = go.Figure()
 for b in drawn:
     ui.line(fig, (1 + returns[b]).cumprod() * 100, b, colours[b], fmt=":,.0f")
+benchmark = market.reindex(returns.index).fillna(0)
+ui.line(fig, (1 + benchmark).cumprod() * 100, f"{core.INDEX} (benchmark)", ui.GREY, 1.8, ":,.0f")
 ui.show(ui.style(fig, 380, y="Value (₹)"))
+st.caption(f"The dotted line is {core.INDEX}, the banking sector as a whole. A bank above it did better than the sector.")
 if returns.index[0] > everything.index[-1] - pd.DateOffset(years=years) + pd.Timedelta(days=10):
     st.caption(f"Starts on {returns.index[0]:%d %B %Y}, when all of these banks had been listed.")
 

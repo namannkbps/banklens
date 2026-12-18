@@ -36,6 +36,45 @@ export default function (component) {
     "Forecasting": "chart", "Machine Learning": "spark", "Portfolio": "coins", "Algo Trading": "chart",
     "Calculator": "coins", "Final Verdict": "route" };
 
+  // The market heat map: one tile per bank, sized by market value and coloured by the day's move
+  function squarify(items, x, y, w, h) {
+    const out = [];
+    let rest = items.slice();
+    while (rest.length) {
+      const short = Math.min(w, h);
+      const worst = (r) => { const s = r.reduce((t, z) => t + z.a, 0), mx = Math.max(...r.map((z) => z.a)), mn = Math.min(...r.map((z) => z.a));
+        return Math.max(short * short * mx / (s * s), (s * s) / (short * short * mn)); };
+      const row = [rest[0]];
+      let i = 1;
+      while (i < rest.length && worst([...row, rest[i]]) <= worst(row)) { row.push(rest[i]); i++; }
+      const s = row.reduce((t, z) => t + z.a, 0);
+      if (w >= h) { const cw = s / h; let cy = y; row.forEach((r) => { const rh = r.a / cw; out.push({ ...r, x, y: cy, w: cw, h: rh }); cy += rh; }); x += cw; w -= cw; }
+      else { const rh = s / w; let cx = x; row.forEach((r) => { const rw = r.a / rh; out.push({ ...r, x: cx, y, w: rw, h: rh }); cx += rw; }); y += rh; h -= rh; }
+      rest = rest.slice(i);
+    }
+    return out;
+  }
+  function drawHeat() {
+    const box = $(".heatmap");
+    if (!box) return;
+    const W = box.clientWidth, H = phone ? 560 : 440;
+    box.style.height = H + "px";
+    const caps = D.caps || {};
+    const live = D.banks.filter((b) => b.c != null && !isNaN(b.c));
+    const weight = (b) => Math.pow(caps[b.n] || 2000, 0.55);
+    const total = live.reduce((t, b) => t + weight(b), 0);
+    const items = live.map((b) => ({ b, a: weight(b) / total * W * H })).sort((p, q) => q.a - p.a);
+    const tint = (c) => { const k = Math.min(Math.abs(c) / 0.04, 1);
+      return c >= 0 ? `rgba(83,197,86,${(0.1 + k * 0.7).toFixed(2)})` : `rgba(255,123,123,${(0.1 + k * 0.7).toFixed(2)})`; };
+    box.innerHTML = squarify(items, 0, 0, W, H).map((t) => {
+      const big = t.w > 92 && t.h > 46, mid = t.w > 46 && t.h > 30;
+      const label = big ? esc(t.b.n.replace(/ Bank$/, "")) : mid ? esc(t.b.t || initials(t.b.n)) : "";
+      return `<a class="ht" data-go="${esc(D.profile)}" data-bank="${esc(t.b.n)}" title="${esc(t.b.n)}: ${pct(t.b.c, 2, true)}"
+        style="left:${t.x.toFixed(1)}px;top:${t.y.toFixed(1)}px;width:${t.w.toFixed(1)}px;height:${t.h.toFixed(1)}px;background:${tint(t.b.c)}">
+        ${label ? `<b>${label}</b>` : ""}${mid ? `<em>${pct(t.b.c, 1, true)}</em>` : ""}</a>`;
+    }).join("");
+  }
+
   // Start here: what the site is, what it is not, and the three moves to use it
   function howBlock() {
     const verdict = (D.pages[D.pages.length - 1] || {}).p || "";
@@ -56,7 +95,7 @@ export default function (component) {
       <div class="isbox yes"><h6>${tick}What it is</h6><ul>
         <li>A free study tool for all ${D.banks.length} NSE-listed Indian banks</li>
         <li>Share prices from Yahoo Finance and the risk-free rate from the RBI, refreshed through the day</li>
-        <li>Real methods (GARCH, VAR, ARIMA, random forests, the Sharpe ratio), each explained in plain words</li>
+        <li>Real methods (GARCH, VAR, ARIMA, random forests, the Sharpe ratio), each explained in plain words. <a class="inl" data-go="${esc(D.methods)}">See all the methods</a></li>
         <li>A student project: MBA Financial Analytics, NMIMS Bangalore</li></ul></div>
       <div class="isbox no"><h6>${ICON.x}What it is not</h6><ul>
         <li>Not investment advice. Past returns and model forecasts can be wrong</li>
@@ -87,6 +126,7 @@ export default function (component) {
     <div class="head" data-reveal><div><div class="kick">Last trading day · ${esc(D.day || D.asof)}</div>
       <h2>${esc(best.n)} <span class="it">${best.c > 0 ? "led the day." : "held up best."}</span></h2></div>
       <p>How all ${live.length} listed banks closed on the last day the NSE was open, against ${esc(D.prev || "the day before")}. On a weekend or a market holiday, this shows the last day that traded. ${isTouch ? "Tap" : "Click"} any bank for its full profile.</p></div>
+    ${D.fresh ? `<div class="fresh" data-reveal>${ICON.x.replace('width="14" height="14"', 'width="0" height="0"')}<span class="fi">i</span>${esc(D.fresh)}</div>` : ""}
     <div class="mv" data-reveal>
       <a class="mvbest" ${go(best)}>
         <div class="mvtag">${ICON.spark}Best performer</div>
@@ -110,12 +150,17 @@ export default function (component) {
           <div class="mvcard"><h6>${ICON.chart}Top gainers</h6>${byDay.slice(0, 5).map(row).join("")}</div>
           <div class="mvcard"><h6 class="mvlose">${ICON.chart}Top losers</h6>${losers.map(row).join("")}</div>
         </div>
-        <div class="mvchips">
+        <div class="mvchips" data-chips>
           ${chip("Most traded", traded, traded ? `₹${traded.tv.toLocaleString("en-IN")} cr` : "")}
           ${chip("Best over 5 days", week, week ? pct(week.c5, 1, true) : "")}
           ${chip("Closest to its 52-week high", nearHigh, nearHigh ? (nearHigh.p >= nearHigh.hi ? "At the high" : pct(nearHigh.p / nearHigh.hi - 1, 1, true)) : "")}
         </div>
       </div>
+    </div>
+    <div class="mheat" data-reveal>
+      <div class="heathead"><div><b>The whole market on the day</b><span>Every listed bank. Bigger tile, bigger bank (market value, scaled so small banks stay visible). Colour shows the day's move.</span></div>
+        <div class="heatkey"><i style="background:rgba(255,123,123,.8)"></i>−4%<i style="background:rgba(255,255,255,.08)"></i>0<i style="background:rgba(83,197,86,.8)"></i>+4%</div></div>
+      <div class="heatmap"></div>
     </div>
   </div></section>`;
   }
@@ -236,6 +281,7 @@ export default function (component) {
         <div class="bsearch hero-s" role="search">${ICON.search}<input placeholder="Search any bank, like HDFC or SBI" aria-label="Search any Indian bank" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
         <div class="btns"><a class="cta mag" href="#ft-universe">Compare banks <span class="dot">${ICON.arrow}</span></a>
           <a class="ghost" href="#ft-how">How it works</a></div>
+        ${D.quick[D.group] ? `<button class="heroq" data-q="${esc(D.group)}" data-jump="#ft-universe">${ICON.spark}<span><b>${esc(D.group)}</b>${D.quick[D.group].map((b) => esc(b.replace(/ (Mahindra )?Bank$/, ""))).join(" · ")}</span>${ICON.arrow}</button>` : ""}
       </div>
     </div>
     <div class="scrollcue"></div>
@@ -347,6 +393,7 @@ export default function (component) {
     <div class="smbody">
       <a class="smhome" href="#ft-top">${ICON.home}<div><b>Home</b><span>This page: every bank, live</span></div></a>
       <a class="smhome" href="#ft-movers">${ICON.spark}<div><b>Last trading day</b><span>Best bank, top risers and fallers</span></div></a>
+      <a class="smhome" data-go="${esc(D.methods)}">${ICON.route}<div><b>Methods</b><span>Every model and formula, in one table</span></div></a>
       ${(D.menu || []).map((g, gi) => `<div class="smgroup" style="--i:${gi}"><h6>${esc(g.s)}</h6>
         ${g.pages.map((p) => `<a class="smlink" data-go="${esc(p.p)}">${ICON[PAGE_ICON[p.t] || "chart"]}<div><b>${esc(p.t)}</b><span>${esc(p.x)}</span>${p.m ? `<em>${esc(p.m)}</em>` : ""}</div></a>`).join("")}</div>`).join("")}
     </div>
@@ -380,7 +427,12 @@ export default function (component) {
       return;
     }
     if (a.dataset.go) { e.preventDefault(); a.style.opacity = ".6"; send({ go: a.dataset.go, bank: a.dataset.bank }); return; }
-    if (a.dataset.q) { picks = D.quick[a.dataset.q].slice(0, MOST); refreshPicks(); toast(`${a.dataset.q}: ${picks.length} banks picked`); return; }
+    if (a.dataset.q) {
+      picks = D.quick[a.dataset.q].slice(0, MOST); refreshPicks(); toast(`${a.dataset.q}: ${picks.length} banks picked`);
+      const to = a.dataset.jump && root.querySelector(a.dataset.jump);
+      if (to) scroller.scrollTo({ top: to.getBoundingClientRect().top + scroller.scrollTop, behavior: "smooth" });
+      return;
+    }
     if (a.dataset.rm) { togglePick(a.dataset.rm); return; }
     if (a.classList.contains("tk")) { togglePick(a.dataset.pick); return; }
   });
@@ -925,12 +977,13 @@ export default function (component) {
   // ------------------------------------------------------------ start
   if ((phone ? "Phone" : "Desktop") !== D.view) setTimeout(() => send({ w: innerWidth }), 300);  // tell Python the real screen
   initUniverse();
+  drawHeat();
   refreshPicks();
   onScroll();
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("ready")));
   const cnt = $(".cnt"); setTimeout(() => countUp(cnt, +cnt.dataset.to, (v) => Math.round(v), 1600), 500);
   let rt;
-  on(window, "resize", () => { clearTimeout(rt); rt = setTimeout(() => { layoutUniverse(); renderDash(); }, 150); });
+  on(window, "resize", () => { clearTimeout(rt); rt = setTimeout(() => { layoutUniverse(); renderDash(); drawHeat(); }, 150); });
 
   const cleanup = () => {
     cancelAnimationFrame(raf);

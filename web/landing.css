@@ -718,3 +718,32 @@ body:has(.ft) [data-testid="stElementContainer"]:has(.ft) {animation: none !impo
 .ft.phone .howcard {padding: 20px}
 .ft h3::before {content: none !important; display: none !important}
 .ft .howcard h3 {padding: 0 !important; margin: 2px 0 0 !important; line-height: 1.2}
+
+/* ---------- landing: our group's banks, data freshness, the market heat map ---------- */
+.ft .heroq {display: inline-flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 14px; border-radius: 14px; text-align: left;
+  border: 1px dashed rgba(215,255,63,.5) !important; background: rgba(215,255,63,.06); color: var(--ink); transition: background .25s, border-color .25s}
+.ft .heroq:hover {background: rgba(215,255,63,.14); border-style: solid !important}
+.ft .heroq > svg {width: 18px; height: 18px; color: var(--lime); flex: none}
+.ft .heroq > svg:last-child {width: 16px; height: 16px; color: var(--soft)}
+.ft .heroq span {font-size: .86rem; color: var(--soft); line-height: 1.35}
+.ft .heroq b {display: block; color: var(--ink); font-weight: 600; font-size: .9rem}
+.ft .fresh {display: flex; align-items: center; gap: 10px; margin: -22px 0 22px; padding: 10px 14px; border-radius: 12px;
+  background: rgba(210,142,5,.1); border: 1px solid rgba(210,142,5,.35); color: #f3d08a; font-size: .88rem}
+.ft .fresh svg {display: none}
+.ft .fi {display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: #d28e05; color: var(--bg);
+  font-weight: 700; font-size: .78rem; font-family: var(--serif); font-style: italic}
+.ft .inl {color: var(--lime); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap}
+.ft .mheat {margin-top: 20px; padding: 18px; border-radius: 22px; background: var(--card); border: 1px solid var(--line)}
+.ft .heathead {display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 14px; flex-wrap: wrap}
+.ft .heathead b {display: block; font-size: 1.05rem; font-weight: 600}
+.ft .heathead span {font-size: .82rem; color: var(--mute)}
+.ft .heatkey {display: flex; align-items: center; gap: 6px; font-size: .74rem; color: var(--mute); font-variant-numeric: tabular-nums}
+.ft .heatkey i {display: inline-block; width: 22px; height: 10px; border-radius: 3px}
+.ft .heatmap {position: relative; width: 100%; border-radius: 12px; overflow: hidden}
+.ft .ht {position: absolute; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1px; overflow: hidden;
+  border: 2px solid var(--card); border-radius: 8px; color: var(--ink); text-align: center; padding: 2px; transition: filter .2s, transform .2s}
+.ft .ht:hover {filter: brightness(1.35); z-index: 2}
+.ft .ht b {font-weight: 600; font-size: .78rem; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+.ft .ht em {font-style: normal; font-size: .74rem; font-variant-numeric: tabular-nums; opacity: .9}
+.ft.phone .mheat {padding: 12px}
+.ft.phone .fresh {margin: -10px 0 16px}

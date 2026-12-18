@@ -130,8 +130,96 @@ td,th{{border-bottom:1px solid #ddd;padding:8px;text-align:left}}small{{color:#6
 <li>Past days explain at most {ui.pct(top)} of any bank's daily moves.</li></ul>
 <p><small>Made by Group 6, NMIMS Bangalore, for a class project. Based on past share prices only. Not investment advice.</small></p>
 </body></html>"""
-st.download_button("Download my report", report, "BankLens_report.html", "text/html", type="primary", icon=":material/description:")
-st.caption("Opens in any browser. Print it from there to save a PDF.")
+
+
+def plain(text):
+    """The PDF's built-in font has no rupee sign or curly symbols, so spell them out."""
+    for x, y in {"₹": "Rs ", "–": "-", "—": "-", "×": "x", "·": "-", "’": "'", "“": '"', "”": '"', "≤": "<=", "≥": ">="}.items():
+        text = str(text).replace(x, y)
+    return text.encode("latin-1", "replace").decode("latin-1")
+
+
+def pdf_report():
+    """The same report as a PDF: an A4 page or two with the mix, the bank-by-bank table and the findings."""
+    from fpdf import FPDF
+
+    pdf = FPDF(format="A4")
+    pdf.set_auto_page_break(True, 15)
+    pdf.add_page()
+    pdf.set_margins(15, 15, 15)
+    navy, blue, grey = (15, 37, 71), (29, 74, 143), (110, 110, 110)
+
+    def heading(text, size=13):
+        pdf.ln(3)
+        pdf.set_font("Helvetica", "B", size)
+        pdf.set_text_color(*blue)
+        pdf.cell(0, 8, plain(text), new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(25, 25, 25)
+
+    def para(text, size=10):
+        pdf.set_font("Helvetica", "", size)
+        pdf.multi_cell(0, 5.2, plain(text), new_x="LMARGIN", new_y="NEXT")
+
+    def table(header, rows, widths):
+        pdf.set_font("Helvetica", "B", 8)
+        pdf.set_fill_color(232, 237, 247)
+        for h, w in zip(header, widths):
+            pdf.cell(w, 7, plain(h), border="B", fill=True)
+        pdf.ln()
+        pdf.set_font("Helvetica", "", 8)
+        for row in rows:
+            for v, w in zip(row, widths):
+                pdf.cell(w, 6.5, plain(v), border="B")
+            pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 22)
+    pdf.set_text_color(*navy)
+    pdf.cell(0, 12, "BankLens report", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.set_text_color(*grey)
+    pdf.cell(0, 6, plain(f"Prices up to {close.index[-1]:%d %B %Y} - Smarter calls on Indian bank stocks"),
+             new_x="LMARGIN", new_y="NEXT")
+    pdf.set_text_color(25, 25, 25)
+
+    heading(f"Your mix: {kind} investor")
+    table(["Bank", "Share of money"], [[b, f"{w * 100:.0f}%"] for w, b in sorted(zip(weights, banks), reverse=True)
+                                       if w >= 0.005], [110, 40])
+    pdf.ln(2)
+    para(f"Over the past 5 years this mix had an average yearly return of {ui.pct(ret)} and yearly risk of "
+         f"{ui.pct(risk)} (Sharpe ratio {sharpe:.2f}). No bank gets more than 60%.")
+    para("Your answers: " + "; ".join(answers.values()) + ".")
+
+    heading("Bank by bank")
+    cols = ["Verdict", *percent[:2], *sharpes, *percent[2:], "Signal now"]
+    short = {"Yearly return (1 yr)": "Return 1y", "Yearly return (5 yrs)": "Return 5y", "1-year Sharpe": "Sharpe 1y",
+             "5-year Sharpe": "Sharpe 5y", "Yearly risk": "Risk", "Worst fall": "Worst fall", "Signal now": "Signal"}
+    table(["Bank", *[short.get(c, c) for c in cols]], [[b, *[printed.loc[b, c] for c in cols]] for b in printed.index],
+          [44, 16, 17, 17, 17, 17, 16, 18, 18])
+    pdf.ln(2)
+    para(f"Strong: earned more per year than the {rf * 100:.2f}% risk-free rate over both 1 and 5 years. Mixed: over "
+         "only one of them. Weak: over neither. Signal now is from the SMA 12/26 rule.", 8.5)
+
+    heading("What we found")
+    for line in [f"{best} gave the best reward for its risk over 5 years.", f"{calmest} had the smallest swings.",
+                 f"{worst} had the biggest fall: {ui.pct(table_data.loc[worst, 'Worst fall'], 0)} from its peak.",
+                 f"The SMA 12/26 rule beat simply holding in {wins} of {2 * len(banks)} tests.",
+                 f"Past days explain at most {ui.pct(top)} of any bank's daily moves."]:
+        para("- " + line)
+
+    pdf.ln(4)
+    pdf.set_text_color(*grey)
+    para("Made by Group 6, NMIMS Bangalore, for a class project (MBA, Financial Analytics). Based on past share prices "
+         "from Yahoo Finance and the RBI's risk-free rate. Not investment advice.", 8)
+    return bytes(pdf.output())
+
+
+table_data = table
+one, two = st.columns(2)
+one.download_button("Download my report (PDF)", pdf_report(), "BankLens_report.pdf", "application/pdf", type="primary",
+                    icon=":material/picture_as_pdf:", width="stretch")
+two.download_button("Download as a web page", report, "BankLens_report.html", "text/html",
+                    icon=":material/description:", width="stretch")
+st.caption("The PDF is ready to attach or print. The web page opens in any browser.")
 
 st.caption("Made for a class project, using past share prices only. It does not look at the banks' accounts, bad loans or "
            "news, and it is not investment advice.")

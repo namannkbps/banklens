@@ -106,11 +106,12 @@ def show():
     _, rf = ui.settings()
     data = market_summary(raw.index[-1], rf)
     names = [b["n"] for b in data["banks"]]
-    quick, largest = {}, [b for b in core.LARGEST if b in names]
+    quick, largest, caps = {ui.GROUP_NAME: [b for b in ui.GROUP if b in names]}, [b for b in core.LARGEST if b in names], {}
     try:
         sizes = ui.company_figures()[0]["Market cap (₹ cr)"].reindex(names).dropna().sort_values(ascending=False)
         largest = list(sizes.index[:6])
         quick["Largest 10"] = list(sizes.index[:10])
+        caps = {b: round(float(v)) for b, v in sizes.items()}
     except Exception:  # the page still works without company figures
         pass
     label = {"Big private banks": "Big private", "Other private banks": "Other private",
@@ -138,7 +139,8 @@ def show():
         **data, "picks": [b for b in st.session_state.get("banks") or [] if b in names], "largest": largest,
         "profile": "views/bank.py", "quick": quick, "groups": ["Private", "Government", "Small finance"],
         "story": story, "planner": "views/planner.py", "pages": [{"t": t, "p": p} for _, p, t, _, _ in ui.STORY], "menu": _menu(), "rf": rf, "most": ui.MOST,
-        "view": ui.detected_view(), "phone_width": ui.PHONE_WIDTH, "live": live, "team": _team(),
+        "view": ui.detected_view(), "phone_width": ui.PHONE_WIDTH, "live": live, "caps": caps, "fresh": ui.freshness(raw.index[-1]), "group": ui.GROUP_NAME,
+        "methods": "views/methods.py", "team": _team(),
     }
     component(key="landing", data=payload, on_action_change=_act)
     go = st.session_state.pop("_go", None)
