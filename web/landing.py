@@ -225,7 +225,7 @@ def search_index():
 
 
 _INDEX = None
-PAGE_PATHS = {path for _, path, *_ in ui.STORY} | {"views/story.py", "views/methods.py"}
+PAGE_PATHS = {path for _, path, *_ in ui.STORY} | {"views/story.py", "views/methods.py", "views/bank.py"}
 
 
 def share_text(banks):

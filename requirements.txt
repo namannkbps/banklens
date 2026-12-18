@@ -1,4 +1,4 @@
-# BankLens: the libraries the app needs (Streamlit Community Cloud installs these on each restart)
+# BankLens: the libraries the app needs (Streamlit Community Cloud installs these when the app restarts)
 streamlit==1.68.0
 pandas==3.1.2
 numpy==2.5.5
