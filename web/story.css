@@ -1,0 +1,31 @@
+.ys {display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:40px; position:relative}
+.ys-chart {position:relative}
+.ys-box {position:sticky; top:90px; height:min(62vh,520px); border-radius:22px; background:linear-gradient(160deg,#121842,#0a0e2a);
+  border:1px solid rgba(255,255,255,.08); padding:18px 18px 10px; display:flex; flex-direction:column}
+.ys-box svg {flex:1; width:100%; overflow:visible}
+.ys-now b {font-size:2rem; color:#e9ebff; font-variant-numeric:tabular-nums; letter-spacing:-.02em}
+.ys-now span {margin-left:10px; color:#9ea3c8; font-size:.9rem}
+.ys-steps {padding:10vh 0 30vh}
+.ys-step {min-height:62vh; display:flex; align-items:center}
+.ys-card {padding:20px 22px; border-radius:18px; border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.025);
+  opacity:.35; transform:translateY(16px) scale(.98); transition:opacity .5s, transform .5s, border-color .5s, background .5s}
+.ys-step.on .ys-card {opacity:1; transform:none; border-color:rgba(215,255,63,.45); background:rgba(215,255,63,.05)}
+.ys-card em {font-style:normal; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:#d7ff3f}
+.ys-card h3 {margin:6px 0 8px !important; padding:0 !important; font-size:1.45rem !important; color:#e9ebff}
+.ys-card h3::before {content:none !important; display:none !important}
+.ys-card p {margin:0 0 10px; color:#c3c7e6; line-height:1.55}
+.ys-card a {font-size:.78rem; color:#8b93ff}
+.ys-axis {fill:#7d83a8; font:11px DM Sans, sans-serif}
+.ys-grid {stroke:rgba(255,255,255,.06)}
+.ys-dot {fill:#0a0e2a; stroke:#7d83a8; stroke-width:1.5; transition:all .4s}
+.ys-dot.past {stroke:#d7ff3f}
+.ys-dot.on {fill:#d7ff3f; stroke:#d7ff3f; r:7}
+.ys-tag {fill:#e9ebff; font:600 12px DM Sans, sans-serif; paint-order:stroke; stroke:#0a0e2a; stroke-width:4px}
+@media (max-width:760px) {
+  .ys {grid-template-columns:1fr; gap:0}
+  .ys-chart {position:sticky; top:52px; z-index:3}
+  .ys-box {position:relative; top:0; height:34vh; padding:12px 12px 6px; border-radius:16px}
+  .ys-now b {font-size:1.4rem}
+  .ys-steps {padding:4vh 0 20vh}
+  .ys-step {min-height:56vh; align-items:flex-start; padding-top:4vh}
+}

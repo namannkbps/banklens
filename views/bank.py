@@ -77,8 +77,23 @@ nifty = index.loc[shown.index]
 fig = go.Figure()
 ui.line(fig, shown, bank, ui.PALETTE[0], fmt=":,.2f")
 ui.line(fig, nifty / nifty.iloc[0] * shown.iloc[0], "Bank Nifty (same start)", "#8a90b8", 1.4, ":,.2f")
+flags = ui.flag_events(fig, [bank], shown.index[0], shown.index[-1])
 ui.style(fig, 380, y="Price (₹)")
 ui.show(fig)
+# Measured from the last close before the period, the same way as the return boxes below
+before = price[price.index <= price.index[-1] - pd.DateOffset(months=months)] if months else price.iloc[:0]
+anchor = before.index[-1] if len(before) else shown.index[0]
+mine_move = price.iloc[-1] / price.loc[anchor] - 1
+sector_move = index.iloc[-1] / index.loc[:anchor].iloc[-1] - 1
+span_words = {"1M": "the past month", "6M": "the past 6 months", "1Y": "the past year", "3Y": "the past 3 years",
+              "5Y": "the past 5 years"}.get(span, f"since {shown.index[0]:%B %Y}")
+gap = (mine_move - sector_move) * 100
+ui.takeaway(f"Over {span_words}, {bank} {'rose' if mine_move >= 0 else 'fell'} {ui.pct(abs(mine_move))} while Bank Nifty "
+            f"{'rose' if sector_move >= 0 else 'fell'} {ui.pct(abs(sector_move))}: "
+            + (f"{abs(gap):.0f} points {'ahead of' if gap > 0 else 'behind'} the sector." if abs(gap) >= 1 else "about level with the sector."))
+ui.events_note(flags)
+if bank == "YES Bank":
+    st.page_link("views/story.py", label="Read YES Bank's story, from 2005 to today", icon=":material/auto_stories:")
 
 
 def back(months):

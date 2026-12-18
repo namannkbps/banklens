@@ -261,7 +261,7 @@ export default function (component) {
     <a class="logo" href="#ft-top">${ICON.lens}<span>Bank<b>Lens</b></span></a>
     <nav class="pill">
       <span class="links">
-        <a href="#ft-universe">Universe</a><a href="#ft-dash">Dashboard</a><a href="#ft-journey">Journey</a><a href="#ft-grow">Grow</a>
+        <a href="#ft-universe">Universe</a><a href="#ft-dash">Dashboard</a><a href="#ft-journey">Journey</a><a href="#ft-grow">Grow</a><a href="#ft-play">Play</a>
       </span>
       <div class="bsearch nav-s" role="search">${ICON.search}<input placeholder="Search a bank" aria-label="Search any Indian bank" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
       <a class="cta mag" data-go="${esc(steps[0].pages[0].p)}">Start analysing <span class="dot">${ICON.arrow}</span></a>
@@ -361,9 +361,28 @@ export default function (component) {
         <input type="range" min="0" max="1000" value="333" class="gr" aria-label="Amount invested">
         <div class="marks"><span>₹1,000</span><span>₹10,000</span><span>₹1,00,000</span><span>₹10,00,000</span></div>
         <div class="seg" data-seg="grow"><span class="thumb"></span><button data-v="1">1 year ago</button><button data-v="3">3 years ago</button><button data-v="5" class="on">5 years ago</button></div>
+        <div class="lbl when">Or drag to any week: <b class="gdv"></b></div>
+        <input type="range" min="0" max="100" value="0" class="gd" aria-label="Date invested">
       </div>
       <div class="panel race"><div class="lanes"></div><div class="verdict"></div>
         <a class="cta plan-go" data-go="${esc(D.planner)}">Plan with your own money <span class="dot">${ICON.arrow}</span></a></div>
+    </div>
+  </div></section>
+
+
+  <section class="block" id="ft-play"><div class="wrap">
+    <div class="head" data-reveal><div><div class="kick">Play</div><h2>Learn the banks <span class="it">by playing.</span></h2></div>
+      <p>Two quick games on real prices. Guess which bank drew a chart, or put two banks in the ring for five rounds.</p></div>
+    <div class="play" data-reveal>
+      <div class="panel guess"><div class="gtop"><b>Guess the bank</b><span class="gscore">0 of 0 right</span></div>
+        <p class="gq">A year of one bank's share price, with the name hidden. Which bank is it?</p>
+        <div class="gchart"><svg></svg><span class="gperiod"></span></div>
+        <div class="gopts"></div><div class="gres"></div>
+        <button class="ghost gnext">Next chart</button></div>
+      <div class="panel duel"><div class="gtop"><b>Head to head</b><span>Five rounds</span></div>
+        <div class="dpick"><select class="dsel" data-side="0" aria-label="First bank"></select><span class="vs">vs</span><select class="dsel" data-side="1" aria-label="Second bank"></select></div>
+        <div class="drounds"></div><div class="dwin"></div>
+        <button class="cta dgo">Start the match <span class="dot">${ICON.arrow}</span></button></div>
     </div>
   </div></section>
 
@@ -393,6 +412,8 @@ export default function (component) {
     <div class="smbody">
       <a class="smhome" href="#ft-top">${ICON.home}<div><b>Home</b><span>This page: every bank, live</span></div></a>
       <a class="smhome" href="#ft-movers">${ICON.spark}<div><b>Last trading day</b><span>Best bank, top risers and fallers</span></div></a>
+      <a class="smhome" data-go="${esc(D.yes_story)}">${ICON.spark}<div><b>YES Bank's story</b><span>Our bank, 2005 to today, in ten moments</span></div></a>
+      <a class="smhome" href="#ft-play">${ICON.orbit || ICON.spark}<div><b>Play</b><span>Guess the bank, or a head-to-head</span></div></a>
       <a class="smhome" data-go="${esc(D.methods)}">${ICON.route}<div><b>Methods</b><span>Every model and formula, in one table</span></div></a>
       ${(D.menu || []).map((g, gi) => `<div class="smgroup" style="--i:${gi}"><h6>${esc(g.s)}</h6>
         ${g.pages.map((p) => `<a class="smlink" data-go="${esc(p.p)}">${ICON[PAGE_ICON[p.t] || "chart"]}<div><b>${esc(p.t)}</b><span>${esc(p.x)}</span>${p.m ? `<em>${esc(p.m)}</em>` : ""}</div></a>`).join("")}</div>`).join("")}
@@ -790,34 +811,131 @@ export default function (component) {
   }
 
   // ------------------------------------------------------------ grow race
-  let growYears = 5, amount = 10000;
+  let growYears = 5, amount = 10000, growStart = null;
   const amountFrom = (v) => Math.round(1000 * Math.pow(1000, v / 1000) / 100) * 100;
   function renderGrow() {
-    const col = colourOf(), wk = D.wk, len = wk.d.length, start = Math.max(0, len - 1 - Math.round(growYears * 52.18));
+    const col = colourOf(), wk = D.wk, len = wk.d.length;
+    const start = growStart != null ? growStart : Math.max(0, len - 1 - Math.round(growYears * 52.18));
+    growYears = Math.max((len - 1 - start) / 52.18, 1 / 52);
+    const gd = $(".gd");
+    if (gd) { gd.max = len - 2; gd.value = start; gd.style.setProperty("--p", (start / (len - 2) * 100) + "%");
+      $(".gdv").textContent = `${wk.d[start]} (${growYears < 1 ? Math.round(growYears * 12) + " months" : growYears.toFixed(1) + " years"} ago)`; }
     const rows = pool().map((p) => {
       const arr = wk.p[p]; let i = start; while (arr[i] == null) i++;
       return { n: p, v: amount * arr[len - 1] / arr[i], late: i > start, c: col[p] };
     });
     rows.push({ n: `Risk-free T-bill, ${pct(D.rf, 2)}`, v: amount * Math.pow(1 + D.rf, growYears), fd: true });
+    if (wk.i && wk.i[start] && wk.i[len - 1]) rows.push({ n: "Bank Nifty (the sector)", v: amount * wk.i[len - 1] / wk.i[start], c: "#8a90b8", idx: true });
     rows.sort((a, b) => b.v - a.v);
     const mx = rows[0].v, lanes = $(".lanes");
     if (lanes.children.length !== rows.length) lanes.innerHTML = rows.map(() => `<div class="rr"><span class="nm"></span><div class="lane"><div class="fill"><b></b></div></div></div>`).join("");
     rows.forEach((r, i) => {
       const el = lanes.children[i], fill = el.querySelector(".fill"), w = Math.max(r.v / mx * 100, 2);
-      el.className = "rr" + (r.fd ? " fd" : "") + (i === 0 ? " win" : "");
+      el.className = "rr" + (r.fd ? " fd" : "") + (r.idx ? " idx" : "") + (i === 0 ? " win" : "");
       el.querySelector(".nm").innerHTML = esc(r.n) + (r.late ? '<br><span class="note">since listing</span>' : "");
       fill.style.background = r.fd ? "" : r.c; fill.style.width = w + "%";
       fill.classList.toggle("out", w < 34);
       countUp(fill.querySelector("b"), r.v, inr, 1200);
     });
-    const best = rows.find((r) => !r.fd), fd = rows.find((r) => r.fd);
-    $(".verdict").innerHTML = `${inr(amount)} in <b>${esc(best.n)}</b> ${growYears} year${growYears > 1 ? "s" : ""} ago would be about <b>${inr(best.v)}</b> today, `
+    const best = rows.find((r) => !r.fd && !r.idx), fd = rows.find((r) => r.fd);
+    const ago = growYears < 1 ? `${Math.round(growYears * 12)} months` : `${+growYears.toFixed(1)} year${growYears >= 1.05 ? "s" : ""}`;
+    $(".verdict").innerHTML = `${inr(amount)} in <b>${esc(best.n)}</b> ${ago} ago would be about <b>${inr(best.v)}</b> today, `
       + (best.v > fd.v ? `<b>${(best.v / fd.v).toFixed(1)}×</b> what the risk-free T-bill gave.` : "less than the risk-free T-bill would have given.");
   }
   const gr = $(".gr");
   on(gr, "input", () => { amount = amountFrom(+gr.value); gr.style.setProperty("--p", gr.value / 10 + "%"); $(".gv").textContent = inr(amount); renderGrow(); });
   gr.style.setProperty("--p", "33.3%");
-  seg("grow", (v) => { growYears = +v; renderGrow(); });
+  seg("grow", (v) => { growYears = +v; growStart = null; renderGrow(); });
+  on($(".gd"), "input", (e) => { growStart = +e.target.value; renderGrow(); });
+
+  // ------------------------------------------------------------ play: guess the bank
+  const game = { score: 0, played: 0, streak: 0, answer: null, done: false };
+  const allNames = D.banks.map((b) => b.n);
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function lineSvg(svg, values, colour) {
+    const w = svg.clientWidth || 420, h = svg.clientHeight || 180, lo = Math.min(...values), hi = Math.max(...values), pad = 10;
+    const x = (i) => pad + i / (values.length - 1) * (w - 2 * pad), y = (v) => pad + (hi - v) / ((hi - lo) || 1) * (h - 2 * pad);
+    const d = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+    const base = y(values[0]);
+    svg.innerHTML = `<line x1="${pad}" x2="${w - pad}" y1="${base}" y2="${base}" stroke="rgba(255,255,255,.15)" stroke-dasharray="3 4"/>
+      <path d="${d}" fill="none" stroke="${colour}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" class="gline"/>`;
+    const path = svg.querySelector(".gline"), L = path.getTotalLength();
+    path.style.strokeDasharray = L; path.style.strokeDashoffset = L;
+    requestAnimationFrame(() => { path.style.transition = "stroke-dashoffset 1.1s ease-out"; path.style.strokeDashoffset = 0; });
+  }
+  function newRound() {
+    const wk = D.wk, len = wk.d.length, span = 52;
+    let bank, from, tries = 0;
+    do { bank = allNames[Math.floor(Math.random() * allNames.length)]; from = Math.floor(Math.random() * Math.max(len - span, 1));
+      tries++; } while (tries < 60 && wk.p[bank].slice(from, from + span).some((v) => v == null));
+    const values = wk.p[bank].slice(from, from + span);
+    game.answer = { bank, from, to: Math.min(from + span - 1, len - 1), move: values[values.length - 1] / values[0] - 1 };
+    game.done = false;
+    const others = shuffle(allNames.filter((n) => n !== bank)).slice(0, 2);
+    $(".gopts").innerHTML = shuffle([bank, ...others]).map((n) => `<button class="gopt" data-pick="${esc(n)}">${esc(n)}</button>`).join("");
+    $(".gres").innerHTML = ""; $(".gnext").classList.remove("show");
+    $(".gperiod").textContent = "52 weeks · dashed line = where it started";
+    lineSvg($(".gchart svg"), values, "#8b93ff");
+  }
+  on($(".gopts"), "click", (e) => {
+    const b = e.target.closest(".gopt"); if (!b || game.done) return;
+    game.done = true; game.played++;
+    const right = b.dataset.pick === game.answer.bank;
+    if (right) { game.score++; game.streak++; } else game.streak = 0;
+    $$(".gopt").forEach((o) => { o.classList.toggle("right", o.dataset.pick === game.answer.bank); o.classList.toggle("wrong", o === b && !right); o.disabled = true; });
+    const a = game.answer, wk = D.wk;
+    $(".gres").innerHTML = `${right ? "<b class='ok'>Right!</b>" : "<b class='no'>Not this time.</b>"} It was <b>${esc(a.bank)}</b>, ${wk.d[a.from]} to ${wk.d[a.to]}:
+      <b>${pct(a.move, 0, true)}</b>.${game.streak >= 3 ? ` ${game.streak} in a row!` : ""}`;
+    $(".gscore").textContent = `${game.score} of ${game.played} right`;
+    $(".gperiod").textContent = `${wk.d[a.from]} to ${wk.d[a.to]}`;
+    $(".gnext").classList.add("show");
+  });
+  on($(".gnext"), "click", newRound);
+
+  // ------------------------------------------------------------ play: head to head
+  const ROUNDS = [
+    { k: "r1", t: "Return, last year", hi: true, f: (v) => pct(v, 1, true) },
+    { k: "r5", t: "Yearly return, 5 years", hi: true, f: (v) => pct(v, 1, true) },
+    { k: "v5", t: "Yearly risk (lower wins)", hi: false, f: (v) => pct(v, 0) },
+    { k: "f5", t: "Worst fall, 5 years (smaller wins)", hi: true, f: (v) => pct(v, 0) },
+    { k: "c5", t: "Last 5 trading days", hi: true, f: (v) => pct(v, 1, true) },
+  ];
+  const sels = $$(".dsel"), opts = allNames.slice().sort().map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  sels.forEach((s) => { s.innerHTML = opts; });
+  const firstTwo = (picks.length >= 2 ? picks : ["YES Bank", "Federal Bank"]).filter((n) => byName[n]);
+  sels[0].value = firstTwo[0] || allNames[0]; sels[1].value = firstTwo[1] || allNames[1];
+  let duelTimer = null;
+  function duel() {
+    clearTimeout(duelTimer);
+    const A = byName[sels[0].value], B = byName[sels[1].value];
+    if (!A || !B || A === B) { $(".dwin").innerHTML = "Pick two different banks."; return; }
+    const col = ["#338ced", "#e76624"], score = [0, 0];
+    $(".drounds").innerHTML = ROUNDS.map((r) => `<div class="dr"><span class="dt">${esc(r.t)}</span>
+      <div class="dbar"><b class="dv l"></b><div class="dtrack"><i class="dl"></i><i class="dm"></i><i class="dri"></i></div><b class="dv r"></b></div></div>`).join("");
+    $(".dwin").innerHTML = "";
+    ROUNDS.forEach((r, i) => {
+      duelTimer = setTimeout(() => {
+        const a = A[r.k], b = B[r.k], row = $$(".dr")[i];
+        if (!row) return;
+        const ok = a != null && b != null && !isNaN(a) && !isNaN(b);
+        const win = !ok || a === b ? -1 : ((a > b) === r.hi ? 0 : 1);
+        if (win >= 0) score[win]++;
+        row.querySelector(".dv.l").textContent = ok ? r.f(a) : "–"; row.querySelector(".dv.r").textContent = ok ? r.f(b) : "–";
+        const sa = Math.abs(a) || 0, sb = Math.abs(b) || 0, tot = sa + sb || 1;
+        row.querySelector(".dl").style.cssText = `width:${sa / tot * 50}%;background:${col[0]}`;
+        row.querySelector(".dri").style.cssText = `width:${sb / tot * 50}%;background:${col[1]}`;
+        row.classList.add("in", win === 0 ? "lw" : win === 1 ? "rw" : "tie");
+        if (i === ROUNDS.length - 1) {
+          const msg = score[0] === score[1] ? `A draw, ${score[0]}–${score[1]}.`
+            : `<b>${esc((score[0] > score[1] ? A : B).n)}</b> wins ${Math.max(...score)}–${Math.min(...score)}.`;
+          $(".dwin").innerHTML = `${msg} <a data-go="${esc(D.profile)}" data-bank="${esc((score[0] >= score[1] ? A : B).n)}">See its profile</a>`;
+        }
+      }, 450 + i * 650);
+    });
+    $(".dpick").style.setProperty("--a", col[0]); $(".dpick").style.setProperty("--b", col[1]);
+  }
+  on($(".dgo"), "click", duel);
+  requestAnimationFrame(newRound);
 
   // ------------------------------------------------------------ everything that follows the picks
   function refreshPicks() {

@@ -23,8 +23,18 @@ for section, path, title, icon, _ in ui.STORY:
     sections.setdefault(SHORT.get(section, section), []).append(st.Page(path, title=title, icon=icon, default=path == ui.STORY[0][1]))
 sections[""].append(st.Page("views/bank.py", title="Bank profile", icon=":material/search:", visibility="hidden"))
 sections[""].append(st.Page("views/methods.py", title="Methods", icon=":material/menu_book:", visibility="hidden"))
+sections[""].append(st.Page("views/story.py", title="YES Bank story", icon=":material/auto_stories:", visibility="hidden"))
 page = st.navigation(sections, position="top")
 ui.look(phone)
+
+# Present mode, for a projector: on from Change setup, or with ?present=1 in the link
+if "present" in st.query_params:
+    st.session_state["present"] = st.query_params["present"] == "1"
+
+# A branded loading screen while the first prices download (later visits use the cached copy)
+splash = st.empty()
+if not st.session_state.get("_warm"):
+    splash.html(ui.SPLASH)
 
 def use_set(banks):
     st.session_state["banks"] = banks
@@ -47,6 +57,8 @@ if "_link_read" not in st.session_state:
 raw, live = ui.market()
 names = core.available(raw)
 found, rates_live = ui.risk_free_rates()
+splash.empty()
+st.session_state["_warm"] = True
 order = sorted(found["rates"], key=lambda k: (not k.endswith("T-bill"),
                                               int(k.split("-")[0]) if k.endswith("T-bill") else int(k[-4:])))
 with st.container(key="setup"):
@@ -77,6 +89,9 @@ with st.container(key="setup"):
             help="Yields published on the Reserve Bank of India's home page. The 91-day T-bill (Treasury bill) is "
                  "the usual risk-free rate: what the government pays to borrow for 3 months. T-bill yields are from "
                  "the last weekly auction; bond yields are as on " + (found["as_on"] or "the latest day") + ".")
+        st.toggle("Present mode (for a projector)", key="present",
+                  help="A light theme with larger text, and the arrow keys move to the previous or next page. "
+                       "Esc turns it off. Tip: add ?present=1 to the link to open in this mode.")
         offline = st.toggle("Offline mode (use saved data)", key="offline",
                                help="Uses the copy of prices, company figures and rates saved with the app. Handy "
                                     "with no internet, or to keep numbers fixed during a presentation.")
@@ -92,6 +107,10 @@ with st.container(key="setup"):
                           else f"RBI site not responding: rates saved on {found['fetched']}."))
             if not live:
                 st.warning("Yahoo Finance is not responding, so this is a saved copy of the prices.")
+    if st.session_state.get("present"):
+        st.query_params["present"] = "1"
+    elif st.query_params.get("present") == "1":
+        st.query_params["present"] = "0"
     st.session_state["rf"] = round(found["rates"][source], 2)
     ui.assign_colours(ui.chosen())
     # Keep the page address in step with the banks picked, so the link can be shared
@@ -127,6 +146,7 @@ seen = st.session_state.setdefault("seen", set())
 seen.add(page.title)
 
 st.session_state["_page"] = page.title
+ui.present(st.session_state.get("present"))
 if page.title != ui.STORY[0][2]:  # the home page has its own search
     landing.top_search()
 st.session_state.pop("page_colours", None)  # set again by pages that show only a few banks

@@ -70,7 +70,9 @@ def market_summary(last_day, rf):
         weekly.loc[closes.index[-1]] = closes.iloc[-1]
     daily = core.last_years(closes, 1)
     pack = lambda table: {"d": [f"{d:%d %b %Y}" for d in table.index], "p": {b: _round(table[b]) for b in names}}
-    return {"banks": banks, "wk": pack(weekly), "dy": pack(daily), "asof": f"{closes.index[-1]:%d %B %Y}",
+    wk = pack(weekly)
+    wk["i"] = _round(close[core.INDEX].ffill().reindex(weekly.index, method="ffill"))  # Bank Nifty, for the race
+    return {"banks": banks, "wk": wk, "dy": pack(daily), "asof": f"{closes.index[-1]:%d %B %Y}",
             "day": f"{closes.index[-1]:%A, %d %B %Y}", "prev": f"{closes.index[-2]:%A, %d %B}"}
 
 
@@ -140,7 +142,7 @@ def show():
         "profile": "views/bank.py", "quick": quick, "groups": ["Private", "Government", "Small finance"],
         "story": story, "planner": "views/planner.py", "pages": [{"t": t, "p": p} for _, p, t, _, _ in ui.STORY], "menu": _menu(), "rf": rf, "most": ui.MOST,
         "view": ui.detected_view(), "phone_width": ui.PHONE_WIDTH, "live": live, "caps": caps, "fresh": ui.freshness(raw.index[-1]), "group": ui.GROUP_NAME,
-        "methods": "views/methods.py", "team": _team(),
+        "methods": "views/methods.py", "yes_story": "views/story.py", "team": _team(),
     }
     component(key="landing", data=payload, on_action_change=_act)
     go = st.session_state.pop("_go", None)

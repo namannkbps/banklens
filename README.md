@@ -66,6 +66,8 @@ streamlit run app.py
 | `data/prices_snapshot.csv` | Saved prices, used only if Yahoo Finance is unavailable |
 | `data/fundamentals_snapshot.json` | Saved company figures, used only if Yahoo Finance is unavailable |
 | `data/bank_health.json` | NPA, CASA, NIM, ROA and capital adequacy for the group's four banks, from their own Q2 FY27 results, with source links. Updated by hand each quarter |
+| `data/events.json` | Dated events shown as flags on the charts, each with a source |
+| `data/yesbank_history.csv` | YES Bank's weekly prices since 2005, used by the story page if Yahoo Finance is unavailable |
 | `data/german_credit.csv` | The German Credit data in words (Statlog German Credit Data, H. Hofmann, 1994, UCI Machine Learning Repository, CC BY 4.0). Rebuild it from the UCI file with `python credit.py german.data` |
 | `rates.py` | The risk-free rate, live from the RBI home page (T-bill and government bond yields), with `data/rates_snapshot.json` as the saved copy |
 | `trading.py` | The 21 trading rules: each turns daily prices (and highs, lows and volume) into buy and sell signals |
@@ -103,6 +105,14 @@ More on the home page and pages:
 - **Shareable links**: the banks you pick go into the page address (for example `?banks=YESBANK,FEDERALBNK,KOTAKBANK,INDUSINDBK`), so a copied link opens with the same banks.
 - **PDF report**: Final Verdict downloads the report as a PDF as well as a web page.
 - **Freshness note**: if Yahoo has not yet published the latest day's closing prices, the sources line says so and names the day shown.
+- **YES Bank's story**: our group's bank from 2005 to today in ten dated moments, each with a source. The chart draws itself as you scroll (from the Menu, or YES Bank's profile).
+- **Present mode**: for a projector, a light theme with larger text; the arrow keys move between pages and Esc turns it off. Turn it on under Change setup, or add `?present=1` to any link.
+- **Event flags**: numbered flags on the price charts mark dated events (rate moves, rulings, shocks), listed with sources under each chart (`data/events.json`).
+- **In short**: a one-line takeaway under the main charts, written from the live numbers.
+- **Grow, any week**: drag to any week in the past 5 years; Bank Nifty now runs in the race too.
+- **Play**: Guess the bank (a year of prices with the name hidden) and Head to head (two banks, five rounds) on the home page.
+- **Remembered picks**: the banks you pick are kept in your own browser, so the app opens with them next time. Nothing is stored on a server.
+- **Loading screen**: a branded screen while the first prices download.
 
 Search any bank from the home page, or type into the search box in the top bar of any page, for a one-page profile. Nothing is pre-picked: until a visitor chooses banks, pages show the four largest as a marked example. The setup line at the top of each page shows a green dot when the numbers are live; each page's closing card links to its sources. Banks, period, rate and offline mode are under **Change setup**.
 

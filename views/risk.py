@@ -33,11 +33,18 @@ with now:
         state = "calmer than usual" if today < usual * 0.9 else "stormier than usual" if today > usual * 1.1 else "about normal"
         col.metric(bank, ui.pct(today, 0), state, delta_color="off", delta_arrow="off", border=True,
                    help=f"Estimated yearly risk for the next trading day. The average for this period is {ui.pct(usual, 0)}.")
+    today_risk = {b: float(models[b]["forecast"][0]) for b in returns}
+    wild, calm = max(today_risk, key=today_risk.get), min(today_risk, key=today_risk.get)
+    if wild != calm:
+        ui.takeaway(f"Right now {wild} is the riskiest of these banks (about {ui.pct(today_risk[wild], 0)} a year) and "
+                    f"{calm} the calmest ({ui.pct(today_risk[calm], 0)}).")
     shown = st.pills("Show", list(returns), selection_mode="multi", default=list(returns), key="risk_banks") or list(returns)
     fig = go.Figure()
     for bank in shown:
         ui.line(fig, models[bank]["history"], bank, ui.COLOURS[bank], 1.6, ":.0%")
+    risk_flags = ui.flag_events(fig, shown, returns.index[0], returns.index[-1])
     ui.show(ui.style(fig, 400, y="Estimated yearly risk", y_pct=True))
+    ui.events_note(risk_flags)
     fade = {bank: models[bank]["persistence"] for bank in returns}
     st.write(f"Each spike is a shock. After one, risk settles fastest in **{min(fade, key=fade.get)}** and slowest in "
              f"**{max(fade, key=fade.get)}**.")

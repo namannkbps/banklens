@@ -1,47 +1,115 @@
 {
-  "quarter": "Q2 FY27",
-  "as_of": "30 September 2026",
-  "about": "Banking health figures for our group's four banks, from each bank's results for the quarter to 30 September 2026. Yahoo Finance does not carry these, so they were collected by hand. Ratios are for the bank itself (standalone) where the source says so; ROA is annualised.",
-  "measures": {
-    "Gross NPA": {"unit": "%", "better": "lower", "means": "Loans that stopped paying, as a share of all loans."},
-    "Net NPA": {"unit": "%", "better": "lower", "means": "Bad loans left after the money set aside to cover them."},
-    "CASA ratio": {"unit": "%", "better": "higher", "means": "Share of deposits in current and savings accounts, the cheapest money a bank gets."},
-    "NIM": {"unit": "%", "better": "higher", "means": "Net interest margin: what the bank earns on loans minus what it pays on deposits."},
-    "ROA": {"unit": "%", "better": "higher", "means": "Return on assets: profit for every ₹100 the bank holds, over a year."},
-    "Capital adequacy": {"unit": "%", "better": "higher", "means": "Capital as a share of risky assets (CRAR). The RBI asks for at least 11.5%."}
+ "quarter": "Q2 FY27",
+ "as_of": "30 September 2026",
+ "about": "Banking health figures for our group's four banks, from each bank's results for the quarter to 30 September 2026. Yahoo Finance does not carry these, so they were collected by hand. Ratios are for the bank itself (standalone) where the source says so; ROA is annualised.",
+ "measures": {
+  "Gross NPA": {
+   "unit": "%",
+   "better": "lower",
+   "means": "Loans that stopped paying, as a share of all loans."
   },
-  "banks": {
-    "YES Bank": {
-      "Gross NPA": 1.2, "Net NPA": 0.2, "CASA ratio": 30.0, "NIM": 2.6, "ROA": 0.9, "Capital adequacy": 14.5,
-      "note": "On 15 October 2026 the Supreme Court upheld the ruling on the write-down of YES Bank's AT-1 bonds (₹8,415 crore). The reported figures above do not include it. The bank's own unaudited estimate including it shows a quarterly loss of about ₹5,217 crore and a CET-1 ratio of 11.4%.",
-      "sources": [
-        ["EquityBulls, YES Bank Q2 FY27 results", "https://www.equitybulls.com/news/377187/yes-bank-net-profit-surges-65-yoy-to-1-080-crore-in-q2-fy27-total-assets-cross-5"],
-        ["GuruFocus, YES Bank Q2 FY27 earnings call", "https://www.gurufocus.com/news/9133026/yes-bank-ltd-bom532648-q2-2027-earnings-call-highlights-net-profit-jumps-65-as-total-assets-cross-inr5-lakh-crores"]
-      ]
-    },
-    "Federal Bank": {
-      "Gross NPA": 1.32, "Net NPA": 0.17, "CASA ratio": 32.04, "NIM": 3.32, "ROA": 1.32, "Capital adequacy": 16.84,
-      "note": "",
-      "sources": [
-        ["Free Press Journal, Federal Bank Q2 FY27 results", "https://www.freepressjournal.in/business/federal-bank-q2-profit-surges-4510-to-138609-crore-npa-at-decadal-lows"],
-        ["NiftyTrader, Federal Bank Q2 FY27", "https://www.niftytrader.in/markets/federal-bank-q2-fy27-results-profit-nim-npa/"]
-      ]
-    },
-    "Kotak Mahindra Bank": {
-      "Gross NPA": 1.04, "Net NPA": 0.24, "CASA ratio": 38.2, "NIM": 4.31, "ROA": 1.92, "Capital adequacy": 21.86,
-      "note": "CASA fell mainly because of large FCNR(B) foreign-currency deposits in the quarter; leaving those out, it was 41.8%.",
-      "sources": [
-        ["Kotak Mahindra Bank, Q2 FY27 press table (official)", "https://www.kotak.bank.in/content/dam/Kotak/investor-relation/Financial-Result/QuarterlyReport/FY-2027/q2/press-table/Q2FY27-Press-Table.pdf"],
-        ["Ventura Securities, Kotak Q2 FY27", "https://www.venturasecurities.com/news/stocks/kotak-mahindra-bank-q2-fy27-profit-climbs-29-nim-dips/"]
-      ]
-    },
-    "IndusInd Bank": {
-      "Gross NPA": 2.73, "Net NPA": 0.83, "CASA ratio": 27.93, "NIM": 3.23, "ROA": 0.87, "Capital adequacy": 16.59,
-      "note": "",
-      "sources": [
-        ["InvestyWise, IndusInd Bank Q2 FY27 investor presentation", "https://www.investywise.com/indusind-bank-investor-presentation-on-q2-fy27-financial-results"],
-        ["PSU Connect, IndusInd Bank Q2 results", "https://www.psuconnect.in/financial/indusind-bank-q2-results-pat-at-1-242-cr-gross-npa-improves-to-2-73"]
-      ]
-    }
+  "Net NPA": {
+   "unit": "%",
+   "better": "lower",
+   "means": "Bad loans left after the money set aside to cover them."
+  },
+  "CASA ratio": {
+   "unit": "%",
+   "better": "higher",
+   "means": "Share of deposits in current and savings accounts, the cheapest money a bank gets."
+  },
+  "NIM": {
+   "unit": "%",
+   "better": "higher",
+   "means": "Net interest margin: what the bank earns on loans minus what it pays on deposits."
+  },
+  "ROA": {
+   "unit": "%",
+   "better": "higher",
+   "means": "Return on assets: profit for every ₹100 the bank holds, over a year."
+  },
+  "Capital adequacy": {
+   "unit": "%",
+   "better": "higher",
+   "means": "Capital as a share of risky assets (CRAR). The RBI asks for at least 11.5%."
   }
+ },
+ "banks": {
+  "YES Bank": {
+   "Gross NPA": 1.2,
+   "Net NPA": 0.2,
+   "CASA ratio": 30.0,
+   "NIM": 2.6,
+   "ROA": 0.9,
+   "Capital adequacy": 14.5,
+   "note": "On 15 October 2026 the Supreme Court upheld the Bombay High Court's 2023 ruling that writing off YES Bank's AT-1 bonds (₹8,415 crore) was invalid. The reported figures above do not include its cost. The bank's own unaudited estimate including it shows a quarterly loss of about ₹5,217 crore and a CET-1 ratio of 11.4%.",
+   "sources": [
+    [
+     "EquityBulls, YES Bank Q2 FY27 results",
+     "https://www.equitybulls.com/news/377187/yes-bank-net-profit-surges-65-yoy-to-1-080-crore-in-q2-fy27-total-assets-cross-5"
+    ],
+    [
+     "GuruFocus, YES Bank Q2 FY27 earnings call",
+     "https://www.gurufocus.com/news/9133026/yes-bank-ltd-bom532648-q2-2027-earnings-call-highlights-net-profit-jumps-65-as-total-assets-cross-inr5-lakh-crores"
+    ]
+   ]
+  },
+  "Federal Bank": {
+   "Gross NPA": 1.32,
+   "Net NPA": 0.17,
+   "CASA ratio": 32.04,
+   "NIM": 3.32,
+   "ROA": 1.32,
+   "Capital adequacy": 16.84,
+   "note": "",
+   "sources": [
+    [
+     "Free Press Journal, Federal Bank Q2 FY27 results",
+     "https://www.freepressjournal.in/business/federal-bank-q2-profit-surges-4510-to-138609-crore-npa-at-decadal-lows"
+    ],
+    [
+     "NiftyTrader, Federal Bank Q2 FY27",
+     "https://www.niftytrader.in/markets/federal-bank-q2-fy27-results-profit-nim-npa/"
+    ]
+   ]
+  },
+  "Kotak Mahindra Bank": {
+   "Gross NPA": 1.04,
+   "Net NPA": 0.24,
+   "CASA ratio": 38.2,
+   "NIM": 4.31,
+   "ROA": 1.92,
+   "Capital adequacy": 21.86,
+   "note": "CASA fell mainly because of large FCNR(B) foreign-currency deposits in the quarter; leaving those out, it was 41.8%.",
+   "sources": [
+    [
+     "Kotak Mahindra Bank, Q2 FY27 press table (official)",
+     "https://www.kotak.bank.in/content/dam/Kotak/investor-relation/Financial-Result/QuarterlyReport/FY-2027/q2/press-table/Q2FY27-Press-Table.pdf"
+    ],
+    [
+     "Ventura Securities, Kotak Q2 FY27",
+     "https://www.venturasecurities.com/news/stocks/kotak-mahindra-bank-q2-fy27-profit-climbs-29-nim-dips/"
+    ]
+   ]
+  },
+  "IndusInd Bank": {
+   "Gross NPA": 2.73,
+   "Net NPA": 0.83,
+   "CASA ratio": 27.93,
+   "NIM": 3.23,
+   "ROA": 0.87,
+   "Capital adequacy": 16.59,
+   "note": "",
+   "sources": [
+    [
+     "InvestyWise, IndusInd Bank Q2 FY27 investor presentation",
+     "https://www.investywise.com/indusind-bank-investor-presentation-on-q2-fy27-financial-results"
+    ],
+    [
+     "PSU Connect, IndusInd Bank Q2 results",
+     "https://www.psuconnect.in/financial/indusind-bank-q2-results-pat-at-1-242-cr-gross-npa-improves-to-2-73"
+    ]
+   ]
+  }
+ }
 }

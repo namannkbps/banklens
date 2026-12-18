@@ -1,0 +1,80 @@
+{
+ "about": "Dated events shown as flags on the price charts. Each has a source. Add new ones in date order.",
+ "events": [
+  {
+   "date": "2022-05-04",
+   "banks": "all",
+   "title": "Surprise RBI rate rise",
+   "text": "An unscheduled meeting raised the repo rate by 0.40% to 4.40%. Bank Nifty closed 2.5% lower.",
+   "source": "https://www.businesstoday.in/markets/top-story/story/sensex-crashes-over-1400-points-as-rbi-hikes-repo-rate-by-40-bps-to-440-332272-2022-05-04"
+  },
+  {
+   "date": "2023-01-20",
+   "banks": [
+    "YES Bank"
+   ],
+   "title": "Court quashes AT-1 write-off",
+   "text": "The Bombay High Court ruled that writing off ₹8,415 crore of YES Bank's AT-1 bonds in 2020 was invalid.",
+   "source": "https://www.barandbench.com/news/litigation/yes-bank-crisis-bombay-high-court-quashes-rbi-appointed-administrator-order-writing-down-8000-crore-bonds"
+  },
+  {
+   "date": "2024-04-24",
+   "banks": [
+    "Kotak Mahindra Bank"
+   ],
+   "title": "RBI curbs on Kotak",
+   "text": "The RBI stopped Kotak from adding customers online and issuing new credit cards, over IT shortfalls.",
+   "source": "https://www.businesstoday.in/latest/corporate/story/rbi-removes-curbs-on-kotak-mahindra-bank-that-it-had-place-in-april-2024-464419-2025-02-12"
+  },
+  {
+   "date": "2024-06-04",
+   "banks": "all",
+   "title": "Election results day",
+   "text": "The Nifty fell 5.9% as counting showed no single-party majority. Government bank shares fell more than 15%.",
+   "source": "https://www.business-standard.com/markets/news/stock-market-live-updates-june-4-sensex-nifty-lok-sabha-election-results-2024-psu-stocks-nse-124060400081_1.html"
+  },
+  {
+   "date": "2025-02-07",
+   "banks": "all",
+   "title": "First RBI rate cut in nearly 5 years",
+   "text": "The repo rate was cut by 0.25% to 6.25%.",
+   "source": "https://www.business-standard.com/finance/news/rbi-rate-cut-february-2025-sanjay-malhotra-125020700479_1.html"
+  },
+  {
+   "date": "2025-02-12",
+   "banks": [
+    "Kotak Mahindra Bank"
+   ],
+   "title": "RBI lifts Kotak curbs",
+   "text": "After an external audit, Kotak could again add customers online and issue credit cards.",
+   "source": "https://website.rbi.org.in/web/rbi/-/press-releases/removal-of-supervisory-restrictions-kotak-mahindra-bank-limited"
+  },
+  {
+   "date": "2025-03-11",
+   "banks": [
+    "IndusInd Bank"
+   ],
+   "title": "IndusInd's accounting gap",
+   "text": "A day after it disclosed gaps in its derivative accounts, the share closed 27% lower, its worst day since listing.",
+   "source": "https://www.business-standard.com/markets/news/indusind-tanks-20-at-lowest-level-since-nov-2020-on-account-discrepancies-125031100200_1.html"
+  },
+  {
+   "date": "2025-09-18",
+   "banks": [
+    "YES Bank"
+   ],
+   "title": "SMBC becomes largest shareholder",
+   "text": "Japan's SMBC completed buying 20% of YES Bank, mostly from SBI.",
+   "source": "https://www.business-standard.com/industry/banking/smbc-becomes-largest-shareholder-of-yes-bank-125091800972_1.html"
+  },
+  {
+   "date": "2026-10-15",
+   "banks": [
+    "YES Bank"
+   ],
+   "title": "Supreme Court on AT-1 bonds",
+   "text": "The Supreme Court upheld the 2023 ruling: the ₹8,415 crore AT-1 write-off was invalid.",
+   "source": "https://www.barandbench.com/news/litigation/supreme-court-upholds-quashing-of-yes-banks-8415-crore-at1-bond-write-off"
+  }
+ ]
+}

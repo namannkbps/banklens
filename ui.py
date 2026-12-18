@@ -449,9 +449,14 @@ button, [data-testid="stPageLink-NavLink"] {min-height:44px}
     # the marker's own slot is hidden so it takes no space.
     css += '[data-testid="stElementContainer"]:has(.look) {display:none}'
     css += '[data-testid="stElementContainer"]:has(.ftcur) {display:none}'
+    css += '[data-testid="stElementContainer"]:has(.present-tip) {height:0; margin:0}'
+    css += ('.takeaway {display:flex; gap:12px; align-items:baseline; margin:4px 0 14px; padding:10px 14px; border-radius:12px; '
+            'background:rgba(215,255,63,.06); border-left:3px solid #d7ff3f}'
+            '.takeaway span {flex:none; font-size:.68rem; letter-spacing:.14em; text-transform:uppercase; color:#d7ff3f}'
+            '.takeaway p {margin:0; font-size:.95rem; color:#e9ebff}')
     css += '.st-key-topsearch {position:absolute !important; width:0 !important; height:0; overflow:hidden; margin:0 !important}'
     st.html(f"<style>{css}</style><span class='look'></span>")
-    st.html(f"<span class='ftcur'></span><style>{CURSOR_CSS}</style><script>{CURSOR_JS}</script>",
+    st.html(f"<span class='ftcur'></span><style>{CURSOR_CSS}</style><script>{CURSOR_JS}{REMEMBER_JS}</script>",
             unsafe_allow_javascript=True)
 
 
@@ -984,3 +989,159 @@ def show(fig, key=None):
                     config={"displaylogo": False, "displayModeBar": True,
                             "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"] + (
                                 ["zoom2d", "pan2d", "zoomIn2d", "zoomOut2d"] if is_phone() else [])})
+
+
+# ---------------------------------------------------------------- events on the charts
+@st.cache_data
+def events():
+    """Dated events (rate moves, rulings, shocks), each with a source: data/events.json."""
+    return json.loads((Path(__file__).parent / "data" / "events.json").read_text(encoding="utf-8"))["events"]
+
+
+def flag_events(fig, banks, start, end):
+    """Small numbered flags along the bottom of a chart at the events that touch these banks. Hover a flag to read it.
+    Returns the events shown, for the note under the chart."""
+    banks, shown = set(banks), []
+    for e in events():
+        day = pd.Timestamp(e["date"])
+        if not (pd.Timestamp(start) <= day <= pd.Timestamp(end)):
+            continue
+        if e["banks"] != "all" and not banks & set(e["banks"]):
+            continue
+        shown.append(e)
+        fig.add_shape(type="line", x0=day, x1=day, y0=0, y1=1, yref="paper", layer="below",
+                      line=dict(color="rgba(215,255,63,.35)", width=1, dash="dot"))
+        who = "All banks" if e["banks"] == "all" else ", ".join(e["banks"])
+        fig.add_annotation(x=day, y=0, yref="paper", yanchor="bottom", yshift=4, text=str(len(shown)), showarrow=False,
+                           font=dict(size=10, color=SURFACE), bgcolor=LIME, borderpad=3,
+                           hovertext=f"<b>{e['title']}</b> · {day:%d %b %Y}<br>{who}<br>{e['text']}",
+                           hoverlabel=dict(bgcolor="#141a3a", font=dict(color=INK, size=12)))
+    return shown
+
+
+def events_note(shown):
+    """The flags' key, with sources, under a chart."""
+    if shown:
+        st.caption("Flags: " + " · ".join(f"**{k}** [{e['title']}]({e['source']}) ({pd.Timestamp(e['date']):%b %Y})"
+                                         for k, e in enumerate(shown, 1)) + ". Hover a flag for more.")
+
+
+def takeaway(text):
+    """One plain sentence under a chart, written from the numbers, saying what it shows."""
+    st.html(f'<div class="takeaway"><span>In short</span><p>{text}</p></div>')
+
+
+# ---------------------------------------------------------------- YES Bank's whole history
+@st.cache_data(ttl=12 * 3600, show_spinner="Fetching YES Bank's prices since 2005...")
+def yes_history():
+    """Weekly closing prices of YES Bank since it listed in 2005 (Yahoo Finance), or the saved copy."""
+    saved = pd.read_csv(Path(__file__).parent / "data" / "yesbank_history.csv", index_col=0, parse_dates=True).iloc[:, 0]
+    if st.session_state.get("offline"):
+        return saved, False
+    try:
+        import yfinance as yf
+        close = yf.download("YESBANK.NS", period="max", auto_adjust=True, progress=False)["Close"].squeeze().dropna()
+        weekly = close.resample("W-FRI").last().dropna()
+        if len(weekly) > 500:
+            return weekly.rename("YES Bank"), True
+    except Exception:
+        pass
+    return saved, False
+
+
+# ---------------------------------------------------------------- present mode
+# For a projector: a light theme (the dark one washes out), everything a little larger, and the arrow keys move
+# to the previous or next page. Turn on under Change setup, or open any link with ?present=1. Esc turns it off.
+PRESENT_CSS = """
+html {background:#fff}
+[data-testid="stApp"] {filter:invert(1) hue-rotate(180deg)}
+[data-testid="stApp"] img, [data-testid="stApp"] video, [data-testid="stApp"] picture {filter:invert(1) hue-rotate(180deg)}
+[data-testid="stMainBlockContainer"] {zoom:1.12}
+#ftc-dot, #ftc-ring {display:none !important}
+html.ftc-on, html.ftc-on * {cursor:auto !important}
+.present-tip {position:fixed; right:14px; bottom:14px; z-index:99; padding:6px 12px; border-radius:99px; font:500 12px DM Sans, sans-serif;
+  background:rgba(7,10,31,.85); color:#e9ebff; border:1px solid rgba(255,255,255,.15)}
+"""
+PRESENT_JS = """
+(() => {
+  let win = window;
+  try { if (!document.querySelector("[data-testid=stApp]") && window.parent.document.querySelector("[data-testid=stApp]")) win = window.parent; } catch (e) {}
+  if (win.__blPresent) return;
+  win.__blPresent = true;
+  win.document.addEventListener("keydown", (e) => {
+    const t = e.target, tag = (t && t.tagName) || "";
+    if (/INPUT|TEXTAREA|SELECT/.test(tag) || (t && t.isContentEditable) || e.altKey || e.ctrlKey || e.metaKey) return;
+    const doc = win.document;
+    if (!doc.querySelector(".present-tip")) return;
+    const go = (key) => { const a = doc.querySelector(`.st-key-${key} a`); if (a) { e.preventDefault(); a.click(); } };
+    if (e.key === "ArrowRight") go("next");
+    else if (e.key === "ArrowLeft") go("back");
+    else if (e.key === "Escape") {
+      const top = win.top || win; const u = new URL(top.location.href); u.searchParams.set("present", "0"); top.location.href = u.toString();
+    }
+  });
+})();
+"""
+
+
+def present(on):
+    """Turns present mode's look and keys on for this page."""
+    if on:
+        st.html(f"<style>{PRESENT_CSS}</style><span class='present-tip'>Present mode · ← → change page · Esc to exit</span>"
+                f"<script>{PRESENT_JS}</script>", unsafe_allow_javascript=True)
+
+
+# ---------------------------------------------------------------- remembered picks
+# The banks a visitor picks are kept in their own browser (localStorage), never on a server. On a fresh visit with
+# no banks in the link, the app opens with the banks they had last time.
+REMEMBER_JS = """
+(() => {
+  let win = window;
+  try { if (!document.querySelector("[data-testid=stApp]") && window.parent.document.querySelector("[data-testid=stApp]")) win = window.parent; } catch (e) {}
+  if (win.__blRemember) return;
+  win.__blRemember = true;
+  const KEY = "banklens_banks", DONE = "banklens_restored";
+  let store, session;
+  try { store = win.localStorage; session = win.sessionStorage; } catch (e) { return; }
+  const banksIn = (loc) => new URL(loc.href).searchParams.get("banks");
+  let top = win;
+  try { if (win.top && win.top.location.href) top = win.top; } catch (e) {}
+  const first = !session.getItem(DONE);
+  session.setItem(DONE, "1");
+  const now = banksIn(win.location) || banksIn(top.location);
+  if (first && !now) {
+    const saved = store.getItem(KEY);
+    if (saved) { const u = new URL(top.location.href); u.searchParams.set("banks", saved); top.location.replace(u.toString()); return; }
+  }
+  let last = null;
+  const sync = () => {
+    const b = banksIn(win.location) || banksIn(top.location) || "";
+    if (b === last) return;
+    last = b;
+    if (b) store.setItem(KEY, b); else store.removeItem(KEY);
+  };
+  sync();
+  setInterval(sync, 1500);
+})();
+"""
+
+# ---------------------------------------------------------------- the first load
+SPLASH = """
+<div class="bl-splash"><div class="bl-in">
+<svg viewBox="0 0 48 48" width="64" height="64" aria-hidden="true"><circle cx="21" cy="21" r="13" fill="none" stroke="#d7ff3f" stroke-width="3"/>
+<path d="M31 31 L41 41" stroke="#d7ff3f" stroke-width="4" stroke-linecap="round"/>
+<path class="bl-line" d="M13 25 L18 19 L22 23 L29 15" fill="none" stroke="#8b93ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<b>BankLens</b><span>Fetching today's prices for 41 banks from Yahoo Finance and the RBI's rates...</span><i></i></div></div>
+<style>
+.bl-splash {position:fixed; inset:0; z-index:999990; display:grid; place-items:center; background:radial-gradient(circle at 50% 40%, #1a2050, #070a1f 70%)}
+.bl-in {display:flex; flex-direction:column; align-items:center; gap:10px; font-family:DM Sans, sans-serif; text-align:center; padding:0 24px}
+.bl-in svg {animation:bl-bob 1.6s ease-in-out infinite}
+.bl-line {stroke-dasharray:30; stroke-dashoffset:30; animation:bl-draw 1.6s ease-in-out infinite}
+.bl-in b {font-size:28px; color:#e9ebff; letter-spacing:-.02em}
+.bl-in span {font-size:14px; color:#9ea3c8; max-width:340px}
+.bl-in i {display:block; width:180px; height:3px; border-radius:3px; margin-top:8px; background:linear-gradient(90deg, transparent, #d7ff3f, transparent);
+  background-size:200% 100%; animation:bl-run 1.2s linear infinite}
+@keyframes bl-draw {50% {stroke-dashoffset:0} 100% {stroke-dashoffset:-30}}
+@keyframes bl-bob {50% {transform:translateY(-4px)}}
+@keyframes bl-run {from {background-position:200% 0} to {background-position:-200% 0}}
+</style>"""

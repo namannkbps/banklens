@@ -111,8 +111,15 @@ for b in drawn:
     ui.line(fig, (1 + returns[b]).cumprod() * 100, b, colours[b], fmt=":,.0f")
 benchmark = market.reindex(returns.index).fillna(0)
 ui.line(fig, (1 + benchmark).cumprod() * 100, f"{core.INDEX} (benchmark)", ui.GREY, 1.8, ":,.0f")
+flags = ui.flag_events(fig, drawn, returns.index[0], returns.index[-1])
 ui.show(ui.style(fig, 380, y="Value (₹)"))
+ends = {b: float((1 + returns[b]).prod() * 100) for b in drawn}
+top, bottom = max(ends, key=ends.get), min(ends, key=ends.get)
+sector_end = float((1 + benchmark).prod() * 100)
+ui.takeaway(f"₹100 in {top} grew to ₹{ends[top]:,.0f}, the most" + (f"; in {bottom}, it became ₹{ends[bottom]:,.0f}" if bottom != top else "")
+            + f". The same ₹100 in Bank Nifty became ₹{sector_end:,.0f}.")
 st.caption(f"The dotted line is {core.INDEX}, the banking sector as a whole. A bank above it did better than the sector.")
+ui.events_note(flags)
 if returns.index[0] > everything.index[-1] - pd.DateOffset(years=years) + pd.Timedelta(days=10):
     st.caption(f"Starts on {returns.index[0]:%d %B %Y}, when all of these banks had been listed.")
 

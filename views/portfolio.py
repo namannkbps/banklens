@@ -138,6 +138,9 @@ with grown:
     ui.show(ui.style(fig, 400, y="Value (₹)"))
     for col, (name, (series, _)) in zip(st.columns(len(lines)), lines.items()):
         col.metric(name, ui.rupees((1 + series).prod() * start), border=True)
+    finals = {name: float((1 + series).prod() * start) for name, (series, _) in lines.items()}
+    ui.takeaway(f"{ui.rupees(start)} in the {choice} mix became {ui.rupees(finals[choice])}; in Bank Nifty, "
+                f"{ui.rupees(finals[core.INDEX])}. " + ("The mix did better." if finals[choice] > finals[core.INDEX] else "Bank Nifty did better."))
     st.caption(f"{choice} weights were chosen using this same period, so this chart flatters them. See Test on new data. "
                "Bank Nifty leaves out dividends." if choice not in ("Equal weight", MINE) else "Bank Nifty leaves out dividends.")
 
