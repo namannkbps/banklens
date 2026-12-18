@@ -66,6 +66,8 @@ streamlit run app.py
 | `data/prices_snapshot.csv` | Saved prices, used only if Yahoo Finance is unavailable |
 | `data/fundamentals_snapshot.json` | Saved company figures, used only if Yahoo Finance is unavailable |
 | `data/bank_health.json` | NPA, CASA, NIM, ROA and capital adequacy for the group's four banks, from their own Q2 FY27 results, with source links. Updated by hand each quarter |
+| `slow.py` | The slow models in one place, so the home page can start them early |
+| `web/share.js` | The Share button's panel, used by both search boxes |
 | `data/events.json` | Dated events shown as flags on the charts, each with a source |
 | `data/yesbank_history.csv` | YES Bank's weekly prices since 2005, used by the story page if Yahoo Finance is unavailable |
 | `data/german_credit.csv` | The German Credit data in words (Statlog German Credit Data, H. Hofmann, 1994, UCI Machine Learning Repository, CC BY 4.0). Rebuild it from the UCI file with `python credit.py german.data` |
@@ -113,6 +115,11 @@ More on the home page and pages:
 - **Play**: Guess the bank (a year of prices with the name hidden) and Head to head (two banks, five rounds) on the home page.
 - **Remembered picks**: the banks you pick are kept in your own browser, so the app opens with them next time. Nothing is stored on a server.
 - **Loading screen**: a branded screen while the first prices download.
+- **Search everything**: both search boxes find banks, pages ("forecast" opens Forecasting) and terms ("Sharpe" says what it means and opens the page that uses it).
+- **Continue where you left off**: the home page offers the last step page you opened, and the step ticks survive a refresh. Kept only in your own browser; the × forgets it.
+- **Faster slow pages**: while you are on the home page, the app quietly fits the models for Risk Forecast, Shocks, ARDL, Forecasting and Machine Learning (`slow.py`), so those pages open quickly with their default settings.
+- **Share**: one button opens the phone's share sheet, or on a laptop a panel to copy the link or send it by WhatsApp or email. The link carries your banks.
+- **Your banks follow you**: banks you pick on Compare Banks become your banks on the next pages too.
 
 Search any bank from the home page, or type into the search box in the top bar of any page, for a one-page profile. Nothing is pre-picked: until a visitor chooses banks, pages show the four largest as a marked example. The setup line at the top of each page shows a green dot when the numbers are live; each page's closing card links to its sources. Banks, period, rate and offline mode are under **Change setup**.
 

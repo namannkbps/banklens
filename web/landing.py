@@ -1,5 +1,6 @@
 """The landing page: a custom website (HTML, CSS and JavaScript in this folder) fed with live numbers from Python."""
 import json
+import re
 import pathlib
 from pathlib import Path
 
@@ -22,13 +23,13 @@ def _component(stamp):
     return st.components.v2.component(
         "banklens_landing",
         css=(HERE / "landing.css").read_text(encoding="utf-8"),
-        js=(HERE / "landing.js").read_text(encoding="utf-8"),
+        js=(HERE / "share.js").read_text(encoding="utf-8") + (HERE / "landing.js").read_text(encoding="utf-8"),
         isolate_styles=False,
     )
 
 
 def component(**kwargs):
-    stamp = tuple((HERE / f).stat().st_mtime for f in ("landing.css", "landing.js"))
+    stamp = tuple((HERE / f).stat().st_mtime for f in ("landing.css", "landing.js", "share.js"))
     return _component(stamp)(**kwargs)
 
 
@@ -143,8 +144,13 @@ def show():
         "story": story, "planner": "views/planner.py", "pages": [{"t": t, "p": p} for _, p, t, _, _ in ui.STORY], "menu": _menu(), "rf": rf, "most": ui.MOST,
         "view": ui.detected_view(), "phone_width": ui.PHONE_WIDTH, "live": live, "caps": caps, "fresh": ui.freshness(raw.index[-1]), "group": ui.GROUP_NAME,
         "methods": "views/methods.py", "yes_story": "views/story.py", "team": _team(),
+        "find": search_index(), "steps_total": len(ui.STORY) - 1,
     }
     component(key="landing", data=payload, on_action_change=_act)
+    # While the visitor reads this page, fit the slow models for their banks in the background
+    if not st.session_state.get("offline"):
+        import slow
+        slow.warm(raw, ui.chosen(), st.session_state.get("years", 5), ui.index_returns())
     go = st.session_state.pop("_go", None)
     if go:
         st.switch_page(go)
@@ -155,7 +161,7 @@ def _search_component(stamp):
     return st.components.v2.component(
         "banklens_search",
         css=(HERE / "search.css").read_text(encoding="utf-8"),
-        js=(HERE / "search.js").read_text(encoding="utf-8"),
+        js=(HERE / "share.js").read_text(encoding="utf-8") + (HERE / "search.js").read_text(encoding="utf-8"),
         isolate_styles=False,
     )
 
@@ -169,6 +175,68 @@ def _team():
         return {"members": []}
 
 
+# Other words people may type for each page (the search also reads each page's title and description)
+KEYWORDS = {
+    "views/screener.py": "screen filter sort value pe p/e pb p/b roe dividend cheap list",
+    "views/compare.py": "returns growth side by side chart beta correlation drawdown",
+    "views/risk.py": "garch arch volatility var value at risk monte carlo simulation",
+    "views/shocks.py": "var vector autoregression impulse response granger contagion vecm cointegration johansen",
+    "views/ardl.py": "lag lags autoregressive distributed bounds test explain",
+    "views/forecast.py": "arima predict price forecast moving average models",
+    "views/ml.py": "machine learning ai random forest predict up down",
+    "views/credit.py": "loan default borrower credit score lending german",
+    "views/planner.py": "invest buy list money shares plan",
+    "views/portfolio.py": "markowitz sharpe frontier mix weights optimise optimize diversify",
+    "views/algo.py": "trading rule backtest strategy signals",
+    "views/calculator.py": "sip lump sum monthly compound",
+    "views/verdict.py": "decide report pdf recommendation mix final",
+    "views/story.py": "yes bank history crisis rana kapoor moratorium at-1 bonds rescue",
+    "views/methods.py": "methods sources formulas data how calculated",
+}
+
+
+def search_index():
+    """Pages and terms the search boxes can find. A term opens the first step page that explains it."""
+    global _INDEX
+    if _INDEX:
+        return _INDEX
+    root = pathlib.Path(__file__).resolve().parent.parent
+    pages, where = [], {}
+    for section, path, title, _, text in ui.STORY[1:]:
+        pages.append({"t": title, "p": path, "x": text, "s": f"Step {section[0]}", "k": KEYWORDS.get(path, "")})
+        try:
+            source = (root / path).read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for key in re.findall(r'explain\("([a-z_]+)"', source):
+            where.setdefault(key, (path, title))
+    pages += [
+        {"t": "YES Bank's story", "p": "views/story.py", "x": "Our group's bank from 2005 to today, in ten moments.",
+         "s": "Story", "k": KEYWORDS["views/story.py"]},
+        {"t": "All methods", "p": "views/methods.py", "x": "Every model and data source in one table.",
+         "s": "Reference", "k": KEYWORDS["views/methods.py"]},
+    ]
+    terms = []
+    for key, (title, text, *_) in ui.TERMS.items():
+        path, page = where.get(key, ("views/methods.py", "All methods"))
+        terms.append({"t": title, "x": text, "p": path, "w": page})
+    _INDEX = {"pages": pages, "terms": terms}
+    return _INDEX
+
+
+_INDEX = None
+PAGE_PATHS = {path for _, path, *_ in ui.STORY} | {"views/story.py", "views/methods.py"}
+
+
+def share_text(banks):
+    """The line that goes with a shared link, naming the banks in it."""
+    short = [b for b in banks][:3]
+    if not short:
+        return "Indian bank shares, compared on BankLens"
+    more = f" and {len(banks) - 3} more" if len(banks) > 3 else ""
+    return ", ".join(short) + more + " on BankLens"
+
+
 def top_search():
     """The search box in the top bar of every analysis page. Picking a bank opens its profile."""
     raw = ui.market()[0]
@@ -176,13 +244,20 @@ def top_search():
     data = market_summary(raw.index[-1], rf)
     banks = [{k: b[k] for k in ("n", "t", "g", "p", "c")} for b in data["banks"]]
     largest = [b for b in core.LARGEST if b in {x["n"] for x in banks}]
-    stamp = tuple((HERE / f).stat().st_mtime for f in ("search.css", "search.js"))
+    stamp = tuple((HERE / f).stat().st_mtime for f in ("search.css", "search.js", "share.js"))
+    here = next(({"p": p, "t": t, "s": f"Step {s[0]}"} for s, p, t, _, _ in ui.STORY[1:]
+                 if t == st.session_state.get("_page")), None)
     with st.container(key="topsearch"):
-        _search_component(stamp)(key="topsearch_box", data={"banks": banks, "largest": largest,
-                                                             "view": ui.detected_view(), "phone_width": ui.PHONE_WIDTH},
-                                 on_pick_change=_picked, on_screen_change=_screen)
+        _search_component(stamp)(key="topsearch_box", data={
+            "banks": banks, "largest": largest, "view": ui.detected_view(), "phone_width": ui.PHONE_WIDTH,
+            "find": search_index(), "here": here, "seen": sorted(st.session_state.get("seen", set())),
+            "share": share_text(ui.chosen() if ui.picked_by_visitor() else [])},
+            on_pick_change=_picked, on_screen_change=_screen, on_seen_change=_seen)
     if st.session_state.pop("_go_bank", False):
         st.switch_page("views/bank.py")
+    go = st.session_state.pop("_go_page", None)
+    if go:
+        st.switch_page(go)
 
 
 def _screen():
@@ -197,6 +272,15 @@ def _picked():
     if pick.get("bank") in core.BANKS:
         st.session_state["profile_pick"] = pick["bank"]
         st.session_state["_go_bank"] = True
+    elif pick.get("page") in PAGE_PATHS:
+        st.session_state["_go_page"] = pick["page"]
+
+
+def _seen():
+    """Pages this visitor opened on earlier visits (kept in their browser), so the step ticks survive a refresh."""
+    titles = ((st.session_state.get("topsearch_box") or {}).get("seen") or {}).get("titles") or []
+    valid = {title for _, _, title, _, _ in ui.STORY}
+    st.session_state.setdefault("seen", set()).update(t for t in titles if t in valid)
 
 
 def _act():
@@ -209,5 +293,5 @@ def _act():
         st.session_state["profile_pick"] = action["bank"]
     if action.get("w"):
         st.session_state["screen_w"] = int(action["w"])
-    if action.get("go"):
+    if action.get("go") in PAGE_PATHS:
         st.session_state["_go"] = action["go"]

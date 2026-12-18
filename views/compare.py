@@ -18,13 +18,23 @@ ui.title("Compare Banks")
 # Start from your banks (ticked in the Screener or picked in the setup). Coming from a bank's profile puts that bank first.
 first = st.session_state.pop("compare_first", None)
 start = ([first] if first in names else []) + [b for b in chosen if b != first]
-if first or st.session_state.get("_compare_sig") != tuple(chosen):
+if first or st.session_state.get("_compare_sig") != tuple(chosen) or not st.session_state.get("compare_banks"):
     st.session_state["_compare_sig"] = tuple(chosen)
     st.session_state["compare_banks"] = start[:ui.MOST]
+
+
+def _make_mine():
+    """Banks picked here become the visitor's banks on every later page (Next, Risk Forecast and so on)."""
+    picked = st.session_state.get("compare_banks") or []
+    if len(picked) >= 2:
+        st.session_state["banks"] = list(picked)
+        st.session_state["_compare_sig"] = tuple(picked)
+
+
 banks = st.multiselect(
-    f"Banks to compare (2 to {ui.MOST})", names, key="compare_banks", max_selections=ui.MOST,
-    help="These start as your banks: the ones you ticked in the Screener or picked in the setup. Add or remove any "
-         "listed bank here.")
+    f"Banks to compare (2 to {ui.MOST})", names, key="compare_banks", max_selections=ui.MOST, on_change=_make_mine,
+    help="These start as your banks: the ones you ticked in the Screener or picked in the setup. Banks you pick here "
+         "become your banks on the next pages too.")
 if len(banks) < 2:
     st.info("Pick at least 2 banks to compare. Until then, this shows your first two.")
     banks = start[:2]

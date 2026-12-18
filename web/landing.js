@@ -16,6 +16,7 @@ export default function (component) {
   const initials = (n) => n.replace(/&/g, "").split(/\s+/).filter((w) => w && !/^(of|and|bank)$/i.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const byName = Object.fromEntries(D.banks.map((b) => [b.n, b]));
   const ICON = {
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
     linkedin: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.5h4V21H3zM9.5 9.5h3.8v1.6h.1c.5-.9 1.8-1.9 3.7-1.9 4 0 4.7 2.6 4.7 6V21h-4v-5.1c0-1.2 0-2.8-1.7-2.8s-2 1.3-2 2.7V21h-4z"/></svg>',
     mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>',
     cap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c1.5 1.6 3.5 2.4 5.5 2.4s4-.8 5.5-2.4V11"/></svg>',
@@ -263,7 +264,7 @@ export default function (component) {
       <span class="links">
         <a href="#ft-universe">Universe</a><a href="#ft-dash">Dashboard</a><a href="#ft-journey">Journey</a><a href="#ft-grow">Grow</a><a href="#ft-play">Play</a>
       </span>
-      <div class="bsearch nav-s" role="search">${ICON.search}<input placeholder="Search a bank" aria-label="Search any Indian bank" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
+      <div class="bsearch nav-s" role="search">${ICON.search}<input placeholder="Search banks, pages, terms" aria-label="Search banks, pages and terms" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
       <a class="cta mag" data-go="${esc(steps[0].pages[0].p)}">Start analysing <span class="dot">${ICON.arrow}</span></a>
     </nav>
   </div></header>
@@ -278,9 +279,11 @@ export default function (component) {
       </div>
       <div class="side fade" style="transition-delay:.7s">
         <p>Search any listed Indian bank for a full profile, or pick a few to compare, stress-test, forecast and build into a portfolio. Live from Yahoo Finance and the RBI.</p>
-        <div class="bsearch hero-s" role="search">${ICON.search}<input placeholder="Search any bank, like HDFC or SBI" aria-label="Search any Indian bank" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
+        <div class="bsearch hero-s" role="search">${ICON.search}<input placeholder="Search a bank, a page or a term, like HDFC or Sharpe" aria-label="Search banks, pages and terms" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
         <div class="btns"><a class="cta mag" href="#ft-universe">Compare banks <span class="dot">${ICON.arrow}</span></a>
-          <a class="ghost" href="#ft-how">How it works</a></div>
+          <a class="ghost" href="#ft-how">How it works</a>
+          <button class="ghost shr" type="button" aria-label="Share BankLens">${ICON.share}Share</button></div>
+        <div class="cont-slot"></div>
         ${D.quick[D.group] ? `<button class="heroq" data-q="${esc(D.group)}" data-jump="#ft-universe">${ICON.spark}<span><b>${esc(D.group)}</b>${D.quick[D.group].map((b) => esc(b.replace(/ (Mahindra )?Bank$/, ""))).join(" · ")}</span>${ICON.arrow}</button>` : ""}
       </div>
     </div>
@@ -460,6 +463,36 @@ export default function (component) {
 
   // ------------------------------------------------------------ search any bank
   const abbr = (n) => n.split(/\s+/).map((w) => w[0]).join("").toLowerCase();
+  // Pages and terms too: "forecast" finds Forecasting, "Sharpe" says what it means and opens the page that uses it
+  const tokens = (s) => String(s || "").toLowerCase().split(/[^a-z0-9/&-]+/).filter(Boolean);
+  const hit = (q, title, extra) => {
+    const t = title.toLowerCase();
+    if (t.startsWith(q)) return 1;
+    if (tokens(title).some((w) => w.startsWith(q))) return 2;
+    if (q.length >= 2 && tokens(extra).some((w) => w.startsWith(q))) return 3;
+    if (q.length >= 4 && extra.toLowerCase().includes(q)) return 4;
+    return 9;
+  };
+  const ranked = (items, score, most) => items.map((x) => [score(x), x]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0]).slice(0, most);
+  function findAll(q) {
+    const banks = findBanks(q);
+    q = q.trim().toLowerCase();
+    if (!q) return banks.map((b) => ({ kind: "bank", b }));
+    const F = D.find || { pages: [], terms: [] };
+    const pages = ranked(F.pages, (p) => hit(q, p.t, `${p.k} ${p.x}`), 4), terms = ranked(F.terms, (t) => hit(q, t.t, t.x), 3);
+    const bankScore = banks.length ? bankRank(banks[0], q) : 9;
+    const groups = [["bank", banks.slice(0, phone ? 8 : 6).map((b) => [bankScore, b]), "Banks"], ["page", pages, "Pages"], ["term", terms, "What it means"]]
+      .filter((g) => g[1].length);
+    groups.sort((a, b) => a[1][0][0] - b[1][0][0]);
+    return groups.flatMap(([kind, rows, head]) => rows.map(([, x], i) => ({ kind, head: i === 0 ? head : "", ...(kind === "bank" ? { b: x } : { x }) })));
+  }
+  const bankRank = (b, q) => {
+    const n = b.n.toLowerCase(), t = (b.t || "").toLowerCase();
+    if (t === q || abbr(b.n) === q) return 0;
+    if (n.startsWith(q) || t.startsWith(q)) return 1;
+    if (n.split(/\s+/).some((w) => w.startsWith(q))) return 2;
+    return 3;
+  };
   function findBanks(q) {
     q = q.trim().toLowerCase();
     if (!q) return largest.map((n) => byName[n]);
@@ -487,15 +520,34 @@ export default function (component) {
   $$(".bsearch").forEach((box) => {
     const input = box.querySelector("input"), list = box.querySelector(".sugg");
     let found = [], active = 0;
-    const draw = () => {
-      found = findBanks(input.value);
-      const head = input.value.trim() ? "" : `<div class="sh">Largest banks</div>`;
-      list.innerHTML = head + (found.map((b, i) => `<div class="sg${i === active ? " on" : ""}" data-i="${i}" role="option">
+    const row = (r, i) => {
+      const on = i === active ? " on" : "", head = r.head ? `<div class="sh">${r.head}</div>` : "";
+      if (r.kind !== "bank") {
+        const x = r.x, sub = r.kind === "page" ? `${esc(x.s)} · ${esc(x.x)}` : esc(x.x);
+        return `${head}<div class="sg ${r.kind === "page" ? "pg" : "tm"}${on}" data-i="${i}" role="option">
+          <div><b>${esc(x.t)}</b><span>${sub}</span></div><em class="go">${r.kind === "page" ? "Open" : esc(x.w)} →</em></div>`;
+      }
+      const b = r.b;
+      return `${head}<div class="sg${on}" data-i="${i}" role="option">
           <div><b>${esc(b.n)}</b><span>NSE: ${esc(b.t || "")} · ${esc(b.g)}</span></div>
           <em>₹${b.p.toLocaleString("en-IN", { maximumFractionDigits: 2 })}<small class="${b.c >= 0 ? "up" : "down"}">${b.c >= 0 ? "+" : ""}${(b.c * 100).toFixed(2)}%</small></em>
-          <button class="sgadd${picks.includes(b.n) ? " in" : ""}" data-add="${esc(b.n)}" title="${picks.includes(b.n) ? "Remove from" : "Add to"} compare">${picks.includes(b.n) ? "✓" : "+"}</button></div>`).join("")
-        || `<div class="sh">No listed bank matches "${esc(input.value)}"</div>`);
+          <button class="sgadd${picks.includes(b.n) ? " in" : ""}" data-add="${esc(b.n)}" title="${picks.includes(b.n) ? "Remove from" : "Add to"} compare">${picks.includes(b.n) ? "✓" : "+"}</button></div>`;
+    };
+    const draw = () => {
+      found = findAll(input.value);
+      const q = input.value.trim();
+      const head = q ? "" : `<div class="sh">Largest banks</div>`;
+      const tip = q ? "" : `<div class="stip">Also finds pages and terms: try <b>forecast</b> or <b>Sharpe</b></div>`;
+      list.innerHTML = head + (found.map(row).join("")
+        || `<div class="sh none">Nothing matches "${esc(q)}". Try a bank, a page or a term like Sharpe.</div>`) + tip;
       box.classList.add("open");
+      const cur = list.querySelector(".sg.on");
+      if (cur) cur.scrollIntoView({ block: "nearest" });
+    };
+    const open = (r) => {
+      if (!r) return;
+      if (r.kind === "bank") { openBank(r.b.n); return; }
+      toast(`Opening ${r.x.kind === "term" ? r.x.w : r.x.t}`); send({ go: r.x.p });
     };
     // On a phone the list opens as a full-screen panel above the keyboard, so it has room to scroll
     const sheet = (open) => {
@@ -510,15 +562,15 @@ export default function (component) {
     on(input, "keydown", (e) => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : -1) + found.length) % Math.max(found.length, 1); draw();
-      } else if (e.key === "Enter" && found[active]) { e.preventDefault(); openBank(found[active].n); }
+      } else if (e.key === "Enter" && found[active]) { e.preventDefault(); open(found[active]); }
       else if (e.key === "Escape") { input.blur(); box.classList.remove("open"); }
     });
     on(list, "mousedown", (e) => {
       e.preventDefault();  // keep the focus in the box
       const add = e.target.closest("[data-add]");
       if (add) { togglePick(add.dataset.add); draw(); return; }
-      const row = e.target.closest(".sg");
-      if (row) openBank(found[+row.dataset.i].n);
+      const hitRow = e.target.closest(".sg");
+      if (hitRow) open(found[+hitRow.dataset.i]);
     });
     on(input, "blur", () => setTimeout(() => { box.classList.remove("open"); sheet(false); }, 120));
   });
@@ -527,6 +579,34 @@ export default function (component) {
     e.preventDefault();
     const nav = $(".nav-s input"), hero = $(".hero-s input");
     (hero.getBoundingClientRect().bottom > 0 || phone ? hero : nav).focus();
+  });
+
+  // ------------------------------------------------------------ continue where you left off
+  // The last step page this visitor opened is kept in their own browser (see web/search.js); nothing goes to a server.
+  (function continueChip() {
+    const slot = $(".cont-slot");
+    if (!slot) return;
+    let last = null, seen = [];
+    try {
+      last = JSON.parse(localStorage.getItem("banklens_last") || "null");
+      seen = JSON.parse(localStorage.getItem("banklens_seen") || "[]");
+    } catch (e) { return; }
+    const valid = new Set((D.pages || []).map((p) => p.p));
+    if (!last || !valid.has(last.p) || Date.now() - (last.at || 0) > 60 * 864e5) return;
+    const total = D.steps_total || 13, opened = Math.min(seen.filter((t) => (D.pages || []).some((p) => p.t === t)).length, total);
+    slot.innerHTML = `<div class="cont"><a data-go="${esc(last.p)}">${ICON.arrow}<span><small>Continue where you left off</small>
+      <b>${esc(last.s)} · ${esc(last.t)}</b></span><em>${opened} of ${total} pages opened</em></a>
+      <button class="cx" type="button" aria-label="Forget where I left off" title="Forget">×</button></div>`;
+    on(slot.querySelector(".cx"), "click", () => {
+      try { localStorage.removeItem("banklens_last"); localStorage.removeItem("banklens_seen"); } catch (e) {}
+      slot.innerHTML = ""; toast("Forgotten. Your next visit starts fresh.");
+    });
+  })();
+  on($(".shr"), "click", () => {
+    if (!window.__blShare) return;
+    const names = picks.slice(0, 3).join(", ") + (picks.length > 3 ? ` and ${picks.length - 3} more` : "");
+    window.__blShare({ banks: picks.map((n) => byName[n] && byName[n].t).filter(Boolean),
+                       text: picks.length ? `${names} on BankLens` : "Indian bank shares, compared on BankLens" });
   });
 
   function togglePick(name) {

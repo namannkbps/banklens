@@ -21,10 +21,7 @@ with c.popover("Model settings", icon=":material/tune:", width="stretch"):
                     help="A lag is a past day. AIC keeps more of them. BIC is stricter and keeps fewer.")
 
 
-@st.cache_data(show_spinner="Testing different lags...")
-def work(close, years, target, ic, maxlag):
-    return (core.run_ardl(close, years, target, ic, maxlag), core.bounds_test(close, years, target, maxlag),
-            core.stationarity(core.last_years(close, years)))
+from slow import ardl_work as work  # shared, so the home page can start it early
 
 
 res, bounds, adf = work(close[[target, *using]], years, target, rule.lower(), maxlag)

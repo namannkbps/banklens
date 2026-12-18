@@ -13,11 +13,7 @@ st.write("If one bank's share price suddenly drops, who else gets hit? This page
 ui.explain("var_model")
 
 
-@st.cache_data(show_spinner="Modelling the banks together...")
-def work(close, years):
-    returns = core.last_years(close.pct_change().dropna(), years)
-    fit, lags = extras.var_model(returns)
-    return returns, lags, bool(fit.is_stable()), extras.leads(returns), extras.long_run(core.last_years(close, years))
+from slow import shocks_work as work  # shared, so the home page can start it early
 
 
 returns, lags, stable, leads, (links, johansen, speed) = work(close, years)

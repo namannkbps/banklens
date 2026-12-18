@@ -43,3 +43,20 @@ body:has(.ft) #ft-topsearch {display: none}
   #ft-topsearch .ts-list {position: fixed; left: 12px; right: 12px; top: 60px; width: auto;
     max-height: calc(var(--ft-vvh, 100dvh) - 76px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch}
 }
+
+/* Pages and terms in the results */
+#ft-topsearch .ts-row.pg em.go, #ft-topsearch .ts-row.tm em.go {font-size: .76rem; color: #d7ff3f; white-space: nowrap}
+#ft-topsearch .ts-row.tm span, #ft-topsearch .ts-row.pg span {display: block; line-height: 1.4; margin-top: 2px}
+#ft-topsearch .ts-h.none {text-transform: none; letter-spacing: 0; font-size: .84rem; line-height: 1.45}
+#ft-topsearch .ts-tip {margin: 6px 4px 2px; padding: 9px 8px 4px; border-top: 1px solid rgba(255,255,255,.08); font-size: .76rem; color: #8186b0}
+#ft-topsearch .ts-tip b {color: #eef0ff; font-weight: 600}
+
+/* Share: beside the search box */
+#ft-topsearch .ts-share {display: flex; align-items: center; gap: 7px; height: 36px; margin-right: 8px; padding: 0 12px; border-radius: 10px;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); color: #eef0ff; font: inherit; font-size: .86rem; cursor: pointer;
+  transition: border-color .2s, background .2s}
+#ft-topsearch .ts-share svg {color: #d7ff3f}
+#ft-topsearch .ts-share:hover {border-color: rgba(215,255,63,.55); background: rgba(215,255,63,.08)}
+#ft-topsearch.tight .ts-share {width: 36px; padding: 0; justify-content: center}
+#ft-topsearch.tight .ts-share span {display: none}
+#ft-topsearch.wide:not(.tight) .ts-share {display: none}

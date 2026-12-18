@@ -20,9 +20,7 @@ window = c.slider("Days in the moving averages", 5, 60, 20, 5)
 ui.explain("forecast")
 
 
-@st.cache_data(show_spinner="Racing the models...")
-def race(prices, horizon, window):
-    return (*predict.forecast_race(prices, horizon, window), predict.randomness(prices))
+from slow import race  # shared, so the home page can start it early
 
 
 prices = core.last_years(close[bank], years)

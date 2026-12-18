@@ -22,12 +22,7 @@ if years == 1:
     st.warning("One year is only about 250 days, so the test is small. Choose 5 years under Change setup for a fairer test.")
 
 
-@st.cache_data(show_spinner="Training the models...")
-def train(close, volume, bank, market, depth, trees):
-    data = predict.features(close, volume, bank, market)
-    out = predict.train_models(data, depth, trees)
-    out.pop("models")
-    return data, out
+from slow import train  # shared, so the home page can start it early
 
 
 market = ui.index_returns()

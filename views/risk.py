@@ -16,9 +16,7 @@ st.write("How risky is each bank right now, and what range of results could you 
 now, future = st.tabs(["Risk today (GARCH)", "Possible futures (simulation)"])
 
 
-@st.cache_data(show_spinner="Measuring today's risk...")
-def risk_now(returns, kind):
-    return {bank: extras.garch(returns[bank], kind=kind) for bank in returns}
+from slow import risk_now  # shared, so the home page can start it early
 
 
 with now:
