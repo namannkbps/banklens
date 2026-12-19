@@ -6,16 +6,16 @@
   "course": "MBA, Trimester V · Financial Analytics · NMIMS Bangalore",
   "members": [
     {
-      "name": "Mehak Gupta",
-      "email": "guptamehak44@gmail.com",
-      "college": "mehak.gupta240@nmims.in",
-      "linkedin": "https://www.linkedin.com/in/mehak-gupta-77281423a"
-    },
-    {
       "name": "Naman Bhandari",
       "email": "namannkbps@gmail.com",
       "college": "naman.bhandari093@nmims.in",
       "linkedin": "https://www.linkedin.com/in/namanbhandari24/"
+    },
+    {
+      "name": "Mehak Gupta",
+      "email": "guptamehak44@gmail.com",
+      "college": "mehak.gupta240@nmims.in",
+      "linkedin": "https://www.linkedin.com/in/mehak-gupta-77281423a"
     },
     {
       "name": "Sujal Jain",
