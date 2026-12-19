@@ -15,8 +15,7 @@ figures, _, figures_live = ui.company_figures()
 groups = ui.group_of()
 
 ui.title("Invest Planner", source="Company figures from [Yahoo Finance](https://finance.yahoo.com/)")
-st.write("Tell us how much you want to invest and in how many banks. We pick the banks, split the money and "
-         "work out how many shares to buy, using live prices.")
+st.write("Enter an amount and the number of banks. You get a sample buy list at today's prices.")
 
 
 @st.cache_data(show_spinner="Scoring every bank...")
@@ -111,8 +110,8 @@ y.button("Study these banks in every page", icon=":material/travel_explore:", wi
          on_click=lambda: st.session_state.update(banks=list(banks)),
          help="Makes these the banks in your setup.")
 
-money, grow, future, where, why = st.tabs(["Where the money goes", "If you had bought before", "What could happen next",
-                                           "Where the risk comes from", "Why these banks"])
+money, grow, future, where, why = st.tabs(["Asset allocation", "Historical investment simulation", "Future projection",
+                                           "Risk by bank", "Why these banks"])
 
 with money:
     ui.show(ui.mix(orders["Cost"].values / invested if invested else w, banks, 340, f"<b>{len(banks)}</b><br>banks"))
@@ -145,7 +144,7 @@ with future:
                              hoverinfo="skip"))
     fig.add_trace(go.Scatter(x=path.index, y=path["Bad case (1 in 20)"], fill="tonexty", line=dict(width=0),
                              fillcolor="rgba(139,147,255,0.18)", name="9 in 10 outcomes", hoverinfo="skip"))
-    ui.line(fig, path["Middle"], "Middle", ui.LIME, 2.6, ":,.0f")
+    ui.line(fig, path["Middle"], "Median", ui.LIME, 2.6, ":,.0f")
     ui.line(fig, path["Money put in"], "Money put in", ui.GREY, 1.6, ":,.0f")
     for name in ("Good case (1 in 20)", "Bad case (1 in 20)"):
         fig.add_trace(go.Scatter(x=path.index, y=path[name], name=name, mode="lines", showlegend=False,
@@ -154,7 +153,7 @@ with future:
     ui.show(fig)
     end = path.iloc[-1]
     n1, n2, n3 = st.columns(3)
-    n1.metric(f"Middle after {horizon} years", ui.rupees(end["Middle"]), border=True)
+    n1.metric(f"Median after {horizon} years", ui.rupees(end["Middle"]), border=True)
     n2.metric("Good case (1 in 20)", ui.rupees(end["Good case (1 in 20)"]), border=True)
     n3.metric("Bad case (1 in 20)", ui.rupees(end["Bad case (1 in 20)"]), border=True)
     st.caption(f"Money put in: {ui.rupees(end['Money put in'])}. This assumes the past {ui.period_name(years)}'s "
@@ -196,9 +195,9 @@ with st.expander("How this works"):
 - **Buy list.** Each bank gets its share of the money, rounded down to whole shares. Spare cash then buys one more share
   of whichever bank is furthest below its target, until not even the cheapest share fits.
 - **A bad year** is the return 1.645 standard deviations below the average, so 1 year in 20 should be worse.
-- **What could happen next** assumes yearly returns are log-normal with the past average and risk, each monthly top-up
+- **Future projection** assumes yearly returns are log-normal with the past average and risk, each monthly top-up
   growing from the month it is added. The band is approximate.
-- **Where the risk comes from** splits the portfolio's variance by bank: weight × (covariance with the portfolio).
+- **Risk by bank** splits the portfolio's variance by bank: weight × (covariance with the portfolio).
 - Past returns don't promise future returns. This is for learning, not investment advice.
 """)
 

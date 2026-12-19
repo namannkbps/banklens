@@ -134,7 +134,7 @@ today = risk_now(bank, str(price.index[-1]))
 for col, (label, value, note) in zip(ui.grid(4, 4, 2), [
         ("Risk today (GARCH)", ui.pct(today, 0), f"{'above' if today > one['Yearly risk'] else 'below'} its 1-year {ui.pct(one['Yearly risk'], 0)}"),
         ("Beta to Bank Nifty", f"{b:.2f}", "swings more than the market" if b > 1 else "swings less than the market"),
-        ("Bad day (VaR 95%)", ui.rupees(-bad_day * 100000), "on ₹1 lakh, 1 day in 20"),
+        ("Loss on a bad day (VaR 95%)", ui.rupees(-bad_day * 100000), "on ₹1 lakh, 1 day in 20"),
         ("Worst fall, 5 years", ui.pct(five["Worst fall"], 0), "from a peak to the bottom")]):
     col.metric(label, value, note, delta_color="off", border=True)
 ui.explain("garch", read="Risk is yearly: 30% means a normal year could end roughly 30% above or below the average.")
@@ -157,7 +157,7 @@ else:
         rank = int(figures[item].rank(ascending=not sense.startswith("higher")).get(bank, 0))
         count = int(figures[item].notna().sum())
         show = (lambda v: f"{v:.2f}×") if unit == "×" else (lambda v: f"{v * 100:.1f}%")
-        lines.append({"Measure": item, bank: show(value), f"Middle of {kind.lower()} banks": show(middle),
+        lines.append({"Measure": f"{item} (YoY)" if "growth" in item else item, bank: show(value), f"Median of {kind.lower()} banks": show(middle),
                       "Rank of all banks": f"{rank} of {count}", "Read it as": sense})
     table = pd.DataFrame(lines).set_index("Measure")
     st.dataframe(table, width="stretch")
@@ -215,7 +215,7 @@ ui.explain("algo", read="Signals are the rules' mechanical view of recent prices
                         "beat simply holding this bank.")
 
 # ---------------------------------------------------------------- 5. in short
-st.subheader("In short")
+st.subheader("Summary")
 good = int(one["Yearly return"] > rf) + int(five["Yearly return"] > rf)
 rating = ["Weak", "Mixed", "Strong"][good]
 points = [
@@ -228,7 +228,7 @@ points = [
 ]
 roe, pb = fig_of("ROE"), fig_of("P/B")
 if roe is not None and pb is not None and len(peers):
-    points.append(f"**Value:** ROE {roe:.1%} against {peers['ROE'].median():.1%} for the middle {kind.lower()} bank, "
+    points.append(f"**Value:** ROE {roe:.1%} against {peers['ROE'].median():.1%} for the median {kind.lower()} bank, "
                   f"at {pb:.2f}× book against {peers['P/B'].median():.2f}×.")
 points.append(f"**Trading rules:** {buys} of 21 say Buy today.")
 st.markdown("\n".join(f"- {p}" for p in points))

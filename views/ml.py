@@ -10,8 +10,8 @@ close, volume, _ = ui.prices()
 years, rf = ui.settings()
 
 ui.title("Machine Learning")
-st.write("Can a computer learn when a share will rise tomorrow? We train a logistic regression, a decision tree and "
-         "a random forest on 11 clues, then test them on later days they have never seen.")
+st.write("Three models study 11 factors, such as recent returns and volume, then estimate whether the share will rise or "
+         "fall on the next trading day.")
 
 a, b, c = st.columns(3)
 bank = a.selectbox("Bank", list(close))
@@ -25,11 +25,22 @@ if years == 1:
 from slow import train  # shared, so the home page can start it early
 
 
-market = ui.index_returns()
+market = ui.index_returns(done=True)
 data, out = train(core.last_years(close, years), core.last_years(volume, years), bank, market, depth, trees)
 results = out["results"]
 best = max(results, key=lambda m: results[m]["Accuracy"])
 edge = results[best]["Accuracy"] - out["baseline"]
+st.subheader("Will the stock rise or fall?")
+st.caption("Classification models: logistic regression, decision tree and random forest")
+for col, name in zip(ui.grid(3, 3, 1), predict.MODELS):
+    p = out["next"][name]
+    with col.container(border=True, key=f"call-{predict.MODELS.index(name)}"):
+        st.markdown(f"**{name}**")
+        st.markdown(f"## {'▲' if p >= 0.5 else '▼'} {max(p, 1 - p):.0%} {'rise' if p >= 0.5 else 'fall'}")
+        st.progress(p, text=f"Chance of a rise: {p:.0%}")
+        st.caption(("Close to a coin flip. " if abs(p - 0.5) < 0.05 else "A lean, not a certainty. ")
+                   + f"Right {ui.pct(results[name]['Accuracy'], 0)} of the time in tests.")
+st.caption(f"For {bank} on the trading day after {close.index[-1]:%d %B %Y}. An estimate for learning, not a signal to buy or sell.")
 st.info(f"Tested on **{out['test_days']} days** from {out['test_start']:%d %B %Y}. The best model, **{best}**, was right "
         f"**{ui.pct(results[best]['Accuracy'], 0)}** of the time. Always guessing the more common outcome was right "
         f"**{ui.pct(out['baseline'], 0)}** of the time"
@@ -42,7 +53,7 @@ with st.container(border=True, key="honest"):
     k2.metric("Always guess the common day", ui.pct(out["baseline"], 0), "the bar to beat", delta_color="off")
     k3.metric("A coin flip", "50%", "pure guessing", delta_color="off")
     st.caption("Calling tomorrow's direction right about half the time is normal: daily share moves are close to random. "
-               "An edge of a few points can vanish once trading costs are paid (see 'Would it make money?').")
+               "An edge of a few points can vanish once trading costs are paid (see 'Historical strategy performance').")
 
 for col, name in zip(ui.grid(3, 3, 2), predict.MODELS):
     r = results[name]
@@ -50,12 +61,13 @@ for col, name in zip(ui.grid(3, 3, 2), predict.MODELS):
                border=True, help="Share of test days where the model called the direction right.")
 
 important, rules, money, detail = st.tabs(
-    ["Which clues matter most?", "The tree's rules", "Would it make money?", "All the scores"])
+    ["What factors influence the prediction?", "How does the model reach its decision?", "Historical strategy performance", "All the scores"])
 
 with important:
+    st.caption("Feature importance: longer bars had more influence on the prediction.")
     left, right = st.columns(2)
     with left:
-        st.markdown("**Random forest: importance of each clue**")
+        st.markdown("**Random forest: importance of each factor**")
         forest = out["forest"]
         fig = go.Figure(go.Bar(x=forest.values, y=forest.index, orientation="h", marker_color=ui.ACCENT,
                                marker_cornerradius=4, text=[ui.pct(v) for v in forest], textposition="outside",
@@ -64,9 +76,9 @@ with important:
         fig.update_xaxes(tickformat=".0%", range=[0, forest.max() * 1.3])
         fig.update_layout(hovermode="closest")
         ui.show(fig)
-        st.caption("How much each clue helped the trees split the days into rises and falls. Adds up to 100%.")
+        st.caption("How much each factor helped the trees split the days into rises and falls. Adds up to 100%.")
     with right:
-        st.markdown("**Check on unseen days: accuracy lost when a clue is shuffled**")
+        st.markdown("**Check on unseen days: accuracy lost when a factor is shuffled**")
         shuffle = out["shuffle"]["Random forest"].sort_values()
         fig = go.Figure(go.Bar(x=shuffle.values, y=shuffle.index, orientation="h", marker_cornerradius=4,
                                marker_color=[ui.GREEN if v > 0 else ui.PALE for v in shuffle],
@@ -78,15 +90,15 @@ with important:
                          zerolinecolor="#3a4170")
         fig.update_layout(hovermode="closest")
         ui.show(fig)
-        st.caption("Points of accuracy lost on test days when that clue is scrambled. Green clues really helped. "
+        st.caption("Points of accuracy lost on test days when that factor is scrambled. Green factors really helped. "
                    "Grey ones did nothing, or helped only by luck in training.")
     top, real = forest.index[-1], shuffle.index[-1]
-    st.write(f"The forest leaned most on **{top}**. On unseen days, the clue that mattered most was **{real}**"
+    st.write(f"The forest leaned most on **{top}**. On unseen days, the factor that mattered most was **{real}**"
              + (", so they agree." if top == real else ". When they disagree, trust the test on unseen days."))
 
 with rules:
-    st.write("A decision tree is a set of yes/no questions. Here are its first three levels "
-             "(class 1 = rise tomorrow, class 0 = fall).")
+    ui.explain("tree", read="Follow a path from the top. Class 1 means a rise tomorrow, class 0 a fall.")
+    st.write("The first three questions the decision tree asks:")
     st.code(out["rules"], language=None)
     both = pd.DataFrame({"Decision tree": out["tree"], "Random forest": out["forest"]}).sort_values("Random forest",
                                                                                                     ascending=False) * 100
@@ -94,7 +106,7 @@ with rules:
     st.dataframe(both, width="stretch", column_config={
         **ui.percent_columns(["Decision tree", "Random forest"]),
         "Logistic regression (effect)": st.column_config.NumberColumn(
-            format="%+.3f", help="Change in the log-odds of a rise for a one-standard-deviation increase in the clue.")})
+            format="%+.3f", help="Change in the log-odds of a rise for a one-standard-deviation increase in the factor.")})
 
 with money:
     cost = 0.001
@@ -116,6 +128,8 @@ with money:
                "Each switch between holding and cash costs 0.1%.")
 
 with detail:
+    ui.explain("auc", read="Accuracy: compare it with 'always guess the common day'. AUC: 0.5 is a coin toss, 1 is perfect. "
+                           "<b>Up calls right</b>: when the model said 'rise', how often it did. <b>Days called up</b>: how often it said 'rise'.")
     scores = pd.DataFrame({n: {k: v for k, v in r.items() if k not in ("calls", "chance")}
                            for n, r in results.items()}).T
     for k in ("Accuracy", "Up calls right", "Days called up"):
@@ -128,13 +142,13 @@ with detail:
 with st.expander("How this works"):
     st.markdown("""
 - **The question:** will the share close higher tomorrow than today? Yes = 1, no = 0.
-- **The 11 clues** are known at the end of each day: recent returns, RSI, MACD, distance from the 20-day average,
+- **The 11 factors** are known at the end of each day: recent returns, RSI, MACD, distance from the 20-day average,
   recent risk, trading volume, and what Bank Nifty and the other chosen banks did today.
 - **Logistic regression** fits a straight-line formula for the chance of a rise. **A decision tree** asks yes/no
-  questions. **A random forest** averages hundreds of trees, each grown on a random sample of days and clues.
+  questions. **A random forest** averages hundreds of trees, each grown on a random sample of days and factors.
 - Models learn from the **first 70% of days** and are tested on the **last 30%**, in time order, so they never
   learn from the future.
-- **Importance** in a random forest measures how much each clue helped split the days during training.
+- **Importance** in a random forest measures how much each factor helped split the days during training.
   **Shuffle importance** checks the same thing on the unseen test days, which is more honest.
 - Share prices are close to random from day to day, so accuracy near 50% is normal. That is a finding, not a failure.
 """)

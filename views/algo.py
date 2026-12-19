@@ -12,8 +12,7 @@ close, volume = core.split(raw, ui.chosen())
 years, rf = ui.settings()
 
 ui.title("Algo Trading")
-st.write("What happens if you follow a fixed trading rule instead of simply holding the share? "
-         "Pick a rule, change its settings and try to beat the market.")
+st.write("Pick a trading rule and see whether it would have beaten simply holding the share.")
 
 a, b = st.columns([2, 5])
 bank = a.selectbox("Bank", list(close))
@@ -26,7 +25,8 @@ c, m = st.columns([2, 5])
 strategy = c.selectbox(f"Trading rule ({len(choices)} of {len(trading.RULES)})", choices, key=f"algo_rule_{family}")
 mode = m.radio("On a sell signal", ["Short the share (class method)", "Stay in cash"], horizontal=True)
 short = mode.startswith("Short")
-ui.explain("algo", read=f"<b>{strategy}:</b> {ui.RULES[strategy]} Then compare it with 'Buy and hold'.")
+st.caption(f"**{strategy}:** {ui.RULES[strategy]}")
+ui.explain("algo")
 
 rule = trading.settings(strategy)
 d, e, f = st.columns([3, 2, 2])
@@ -92,7 +92,7 @@ for col, (label, value) in zip(ui.grid(4, 4, 2), [
     col.metric(label, value, border=True)
 
 signals, growth, trades, tune, every = st.tabs(
-    ["Buy and sell signals", "Growth of ₹100", "Trade log", "Find the best settings", "All rules, all banks"])
+    ["Buy and sell signals", "Strategy vs buy and hold", "Trade log", "Find the best settings", "Every rule on every bank"])
 
 with signals:
     candles = st.toggle("Show candles")
@@ -135,10 +135,12 @@ with signals:
 with growth:
     left, right = st.columns([3, 2])
     with left:
+        st.markdown(f"**Growth of an initial ₹100 investment in {bank}: following the rule, or simply holding**")
         fig = go.Figure()
         ui.line(fig, (1 + data["Strategy"]).cumprod() * 100, strategy, ui.RED, fmt=":,.0f")
         ui.line(fig, (1 + data["Return"]).cumprod() * 100, "Buy and hold", ui.GREY, fmt=":,.0f")
         ui.show(ui.style(fig, 340, y="Value (₹)"))
+        st.markdown("**How far each one fell from its highest point**")
         fig = go.Figure()
         ui.line(fig, extras.drawdown(data["Strategy"]), strategy, ui.RED, 1.6, ":.1%")
         ui.line(fig, extras.drawdown(data["Return"]), "Buy and hold", ui.GREY, 1.6, ":.1%")
@@ -184,8 +186,8 @@ with tune:
     st.caption("The best square on this map was found by looking back. Picking it and expecting the same again is called overfitting.")
 
 with every:
-    st.write(f"Total return over {ui.period_name(years)} for all {len(trading.RULES)} rules, each with its standard "
-             "settings, and your cost and sell-signal choices.")
+    st.write(f"**Total return over {ui.period_name(years)}.** Each row is a bank and each column is a trading rule with its standard "
+             "settings. Compare any column with **Buy and hold**, the first one. Your trading cost and sell-signal choices apply.")
 
     @st.cache_data(show_spinner="Testing every rule on every bank...", max_entries=8)
     def every_rule(banks, years, rf, short, cost, use_volume, _close, _volume, _raw, stamp):
@@ -202,7 +204,12 @@ with every:
 
     grid = every_rule(tuple(close), years, rf, short, cost, use_volume, close, volume, raw, str(close.index[-1]))
     names = list(trading.RULES)
-    st.dataframe(grid, width="stretch", column_config=ui.percent_columns(grid.columns))
+    best_rule = grid[names].idxmax(axis=1)
+    table = grid[["Buy and hold", *names]].copy()
+    table.insert(0, "Best rule", best_rule)
+    table.index.name = "Bank"
+    st.dataframe(table, width="stretch", column_config={
+        **ui.percent_columns(grid.columns), "Best rule": st.column_config.TextColumn(help="The rule with the highest total return for this bank.")})
     wins = int(grid[names].gt(grid["Buy and hold"], axis=0).sum().sum())
     best = grid[names].gt(grid["Buy and hold"], axis=0).sum().sort_values(ascending=False)
     st.write(f"The rules beat buy and hold in **{wins} of {len(grid) * len(names)}** cases. "

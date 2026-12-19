@@ -105,8 +105,9 @@ def randomness(prices):
 
 
 # ---------------------------------------------------------------- machine learning
-def features(close, volume, bank, market):
-    """What we know at the end of each day, and whether the share rose the next day."""
+def features(close, volume, bank, market, latest=False):
+    """What we know at the end of each day, and whether the share rose the next day.
+    `latest` gives only the newest day, whose next day hasn't happened yet."""
     price, returns = close[bank], close.pct_change()
     ind = indicators(price)
     others = returns.drop(columns=bank).mean(axis=1) if close.shape[1] > 1 else returns[bank] * 0
@@ -123,6 +124,8 @@ def features(close, volume, bank, market):
         "Bank Nifty today": market.reindex(price.index),
         "Other banks today": others,
     })
+    if latest:
+        return x.replace([np.inf, -np.inf], np.nan).ffill().iloc[[-1]]
     rise = (returns[bank].shift(-1) > 0).astype(int)
     tomorrow = returns[bank].shift(-1)
     data = pd.concat([x, rise.rename("Rise"), tomorrow.rename("Tomorrow")], axis=1).replace([np.inf, -np.inf], np.nan)

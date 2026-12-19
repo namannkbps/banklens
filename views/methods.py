@@ -49,10 +49,10 @@ METHODS = [
     ("Looking ahead", "ADF and Ljung-Box tests", "Is the price a random walk? Do daily returns have a pattern?",
      "ADF: Δyₜ = α + γyₜ₋₁ + … ; random walk if γ = 0 can't be rejected", "Forecasting"),
     ("Machine learning", "Logistic regression, decision tree, random forest",
-     "Learn from clues (recent returns, risk, volume, Bank Nifty) whether a share rises tomorrow.",
+     "Learn from factors (recent returns, risk, volume, Bank Nifty) whether a share rises tomorrow.",
      "Logistic: P(rise) = 1 ÷ (1 + e^−(b₀ + b·x)); forest = majority vote of many trees", "Machine Learning"),
-    ("Machine learning", "Permutation importance", "Which clues really helped on unseen days.",
-     "Accuracy lost when one clue is shuffled", "Machine Learning"),
+    ("Machine learning", "Permutation importance", "Which factors really helped on unseen days.",
+     "Accuracy lost when one factor is shuffled", "Machine Learning"),
     ("Machine learning", "Credit scoring", "Would a bank lend to this person? The same three models on 1,000 real "
      "borrowers (German Credit data).", "AUC, and the cost when a bad loan costs 5 times a lost good one",
      "Credit Risk"),

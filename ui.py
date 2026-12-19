@@ -1,5 +1,7 @@
 """Shared pieces for the pages: data loading, colours, chart style and the page order."""
 import json
+import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -69,9 +71,58 @@ def free_colour(exclude=()):
 
 
 # ---------------------------------------------------------------- data
-@st.cache_data(ttl=3600, show_spinner="Getting the latest share prices...")
-def live_market():
-    return core.download_prices()
+class Shelf:
+    """One stored copy of a download, shared by every visitor, so nobody waits for a website that isn't ours.
+
+    Pages are served the stored copy at once. When it is older than `every` seconds, a background thread fetches a new
+    one while visitors keep using the old one. Only the first visitor after a restart waits, or someone arriving after
+    `stale` seconds with no visitors at all."""
+
+    def __init__(self, fetch, every, note="", stale=3 * 3600):
+        self.fetch, self.every, self.note, self.stale = fetch, every, note, stale
+        self.value, self.at, self.failed = None, 0.0, 0.0
+        self.first, self.busy = threading.Lock(), threading.Lock()
+
+    def __call__(self):
+        age = time.time() - self.at
+        if self.value is None or age > max(self.stale, self.every * 2):
+            with self.first:  # visitors arriving together share one download
+                if self.value is None or time.time() - self.at > max(self.stale, self.every * 2):
+                    self._wait()
+        elif age > self.every and self.busy.acquire(blocking=False):
+            threading.Thread(target=self._renew, daemon=True, name="banklens-refresh").start()
+        return self.value
+
+    def _wait(self):
+        if self.failed:  # it failed before: try again in the background, so no click has to wait for it
+            if time.time() - self.failed > 60 and self.busy.acquire(blocking=False):
+                threading.Thread(target=self._renew, daemon=True, name="banklens-refresh").start()
+            if self.value is None:
+                raise RuntimeError("The data source is not responding")
+            return
+        try:
+            with st.spinner(self.note or "Getting the latest data..."):
+                self.value, self.at = self.fetch(), time.time()
+        except Exception:
+            self.failed = time.time()
+            if self.value is None:
+                raise
+
+    def _renew(self):
+        try:
+            self.value, self.at, self.failed = self.fetch(), time.time(), 0.0
+        except Exception:
+            self.failed = time.time()
+            if self.value is not None:
+                self.at = time.time() - self.every + 120  # keep the old copy and try again in two minutes
+        finally:
+            self.busy.release()
+
+    def clear(self):
+        self.value, self.at, self.failed = None, 0.0, 0.0
+
+
+live_market = Shelf(lambda: core.download_prices(), 600, "Getting the latest share prices...")
 
 
 @st.cache_data
@@ -90,9 +141,14 @@ def market():
         return saved_market(), False
 
 
-@st.cache_data(ttl=3 * 3600, show_spinner=False)
-def live_rates():
-    return rates.download()
+live_rates = Shelf(lambda: rates.download(), 3 * 3600, "Getting the RBI's latest rates...", 12 * 3600)
+
+
+def finished(raw):
+    """Finished trading days only. The models use these, so a half-done day can't change their answers every few
+    minutes, and a model already run today is ready at once for the next visitor."""
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    return raw.iloc[:-1] if raw.index[-1].date() == now.date() and (now.hour, now.minute) < (15, 45) else raw
 
 
 def risk_free_rates():
@@ -123,7 +179,7 @@ def prices(banks=None, limit=None):
     banks = banks or chosen()
     if limit and len(banks) > limit:
         banks = focus(banks, limit)
-    return *core.split(raw, banks), live
+    return *core.split(finished(raw), banks), live
 
 
 def focus(banks, limit):
@@ -161,9 +217,7 @@ def group_of():
 
 
 # ---------------------------------------------------------------- company figures
-@st.cache_data(ttl=6 * 3600, show_spinner="Getting company figures from Yahoo Finance...")
-def live_fundamentals():
-    return fundamentals.download()
+live_fundamentals = Shelf(lambda: fundamentals.download(), 6 * 3600, "Getting company figures from Yahoo Finance...", 24 * 3600)
 
 
 def company_figures():
@@ -183,8 +237,10 @@ def all_prices():
     return raw["Close"][core.available(raw)]
 
 
-def index_returns():
-    return market()[0]["Close"][core.INDEX].pct_change().dropna()
+def index_returns(done=False):
+    """Bank Nifty's daily moves. `done` leaves out a trading day that is still going on, as the models do."""
+    raw = market()[0]
+    return (finished(raw) if done else raw)["Close"][core.INDEX].pct_change().dropna()
 
 
 def settings():
@@ -267,7 +323,7 @@ h1, h2, h3 {letter-spacing:-.035em}
   background:rgba(215,255,63,.14); color:#d7ff3f; font-weight:700; font-size:.78rem}
 .plain b {color:#fff; font-weight:600}
 .plain .read {display:block; color:#9ea3c8; font-size:.86rem; margin-top:2px}
-.plain .read::before {content:"How to read it: "; color:#d7ff3f; font-weight:500}
+.plain .read::before {content:"How to interpret this: "; color:#d7ff3f; font-weight:500}
 
 /* ---- the website's look, carried into every analysis page ---- */
 [data-testid="stMain"] {background:radial-gradient(70% 45% at 85% -8%, #1b2266 0%, rgba(11,16,51,.6) 40%, #070a1f 70%) fixed, #070a1f;
@@ -311,9 +367,31 @@ body:has(.ft) .st-key-setup {display:none}
 [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {border-left-color:#d28e05}
 [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {border-left-color:#ff6b6b}
 [data-testid="stAlertContainer"] p {color:#dfe2ff !important}
-.plain {border:0 !important; border-left:2px solid rgba(215,255,63,.55) !important; border-radius:0 !important;
-  background:transparent !important; padding:2px 0 2px 14px !important; font-size:.9rem !important; color:#c9cdf0 !important}
-.plain .q {display:none}
+.plain {display:block !important; border:0 !important; border-radius:14px !important; background:transparent !important;
+  padding:0 !important; margin:0 0 4px !important; font-size:.9rem !important; color:#c9cdf0 !important}
+.plain summary {display:inline-flex; align-items:center; gap:9px; cursor:pointer; list-style:none; padding:6px 14px 6px 7px;
+  border-radius:999px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.03); color:#c9cdf0;
+  font-size:.86rem; transition:background .2s, border-color .2s}
+.plain summary::-webkit-details-marker {display:none}
+.plain summary:hover, .plain[open] summary {border-color:rgba(215,255,63,.4); background:rgba(215,255,63,.06)}
+.plain summary:focus-visible {outline:2px solid #d7ff3f; outline-offset:2px}
+.plain[open] summary .q {background:#d7ff3f; color:#070a1f}
+.plain .say {margin:10px 0 4px 4px; padding:2px 0 2px 14px; border-left:2px solid rgba(215,255,63,.55); max-width:760px}
+/* a filter panel on the left that stays in view while the results scroll */
+[data-testid="stColumn"]:has(.st-key-filters) {position:sticky; top:4.4rem; align-self:flex-start; max-height:calc(100vh - 5.4rem);
+  overflow-y:auto; scrollbar-width:none; border-radius:20px}
+.st-key-filters {border:1px solid rgba(255,255,255,.09); border-radius:20px; padding:18px 18px 20px !important;
+  background:linear-gradient(180deg, rgba(139,147,255,.08), rgba(255,255,255,.015))}
+.st-key-filters .fh {display:flex; justify-content:space-between; align-items:baseline; color:#fff; font-weight:600; font-size:1.02rem}
+.st-key-filters .fh span {font-weight:400; font-size:.78rem; color:#9ea3c8}
+/* the search bar on Compare */
+.st-key-findbank {border:1px solid rgba(215,255,63,.38); border-radius:20px; padding:16px 18px 18px !important;
+  background:rgba(215,255,63,.035)}
+.st-key-findbank [data-testid="stSelectbox"] [data-baseweb="select"] input {font-size:1.05rem}
+.st-key-findbank [data-testid="stSelectbox"] [data-testid="stWidgetLabel"] p {font-size:1rem !important; color:#fff !important; font-weight:600}
+.st-key-picked button {min-height:34px !important; padding:3px 12px !important}
+.lead {font-size:1.5rem; line-height:1.4; color:#fff; letter-spacing:-.02em; margin:0}
+.lead b {color:#d7ff3f; font-weight:600}
 
 /* buttons */
 [data-testid="stBaseButton-primary"] {background:#fff !important; color:#070a1f !important; border:0 !important; font-weight:600;
@@ -508,79 +586,88 @@ CURSOR_JS = """
 # ---------------------------------------------------------------- plain words, shown where each method is used
 # Each entry: (name, what it is in one sentence, how to read it). Kept short on purpose.
 TERMS = {
-    "garch": ("GARCH volatility", "Estimates how jumpy a share is today. Rough days come in bunches, and GARCH "
-              "tracks them. ARCH is the simpler version that only looks at yesterday's shock.",
+    "garch": ("GARCH", "GARCH estimates how much a bank's share price may swing, based on its recent ups and downs. It "
+              "shows whether the share is becoming more or less unpredictable.",
               "A higher line means a bumpier ride. Each spike is a shock: see how fast it fades."),
-    "var_loss": ("Value at Risk (VaR)", "A loss so big it should happen on only 1 trading day in 20.",
-                 "VaR of ₹3,000 on ₹1 lakh: on 19 days out of 20 you lose less than ₹3,000, or gain."),
+    "arch": ("ARCH", "ARCH estimates how much a share may swing using only its latest moves. It helps spot periods when "
+             "prices may become harder to predict. GARCH builds on it by also remembering past risk.",
+             "A higher line means a bumpier ride. ARCH calms down faster than GARCH after a shock."),
+    "var_loss": ("Value at Risk (VaR)", "An estimate of how much you could lose on a bad day. At 95% confidence, losses "
+                 "should be bigger than this on about 1 trading day in 20.",
+                 "It is an estimate, not the most you can lose. On the worst days the loss can be larger."),
     "simulation": ("Monte Carlo simulation", "Replays real past days in a random order, 2,000 times, to see many "
                    "possible futures.", "A wide band means an uncertain future. The middle line is not a promise."),
-    "var_model": ("VAR (Vector Autoregression)", "Models all your banks together, so you can see how one bank's move "
+    "var_model": ("a VAR model (Vector Autoregression)", "Models all your banks together, so you can see how one bank's move "
                   "spreads to the others. Not the same as VaR (Value at Risk).",
                   "Pick a bank, make it fall, and see who else falls and by how much."),
-    "granger": ("Granger test", "Checks if one bank's yesterday helps guess another bank's today.",
+    "granger": ("the Granger test", "Checks if one bank's yesterday helps guess another bank's today.",
                 "A tick (✓) means the bank on the left leads. It shows timing, not cause."),
-    "fevd": ("Variance decomposition", "Splits each bank's surprise moves by where the news came from.",
+    "fevd": ("variance decomposition", "Splits each bank's surprise moves by where the news came from.",
              "Read across a row. A big number on the diagonal means the bank mostly moves on its own news."),
-    "vecm": ("VECM and cointegration", "Some prices wander but stay tied, like two dogs on one leash. The Johansen "
-             "test looks for the leash. VECM measures how hard it pulls a bank back.",
+    "vecm": ("a long-term relationship (VECM)", "Some prices wander but stay tied, like two dogs on one leash. The "
+             "Johansen test looks for the leash. VECM measures how hard it pulls a bank back.",
              "No link found means each bank can drift its own way. A bank with a big pull and a small p-value is the "
              "one that does the adjusting."),
     "ardl": ("ARDL (Autoregressive Distributed Lag)", "Explains one bank's daily move using its own past days (the "
              "<b>AR</b> part) and the other banks' moves today and on past days (the <b>distributed lag</b> part).",
              "Blue bars are real effects. Grey bars could be chance."),
-    "runs": ("Short run and long run", "Short run is the same-day reaction to a 1% move. Long run is where prices "
+    "runs": ("short run and long run", "Short run is the same-day reaction to a 1% move. Long run is where prices "
              "settle once they are back on their shared path.",
              "Trust the long run only if the test above finds a link. Speed tells you how long a gap lasts."),
-    "forecast": ("Time-series forecasting", "Each model turns past prices into a guess for the next days. Moving "
+    "forecast": ("time-series forecasting", "Each model turns past prices into a guess for the next days. Moving "
                  "averages and smoothing follow the recent level. AR, MA, ARMA and ARIMA look for patterns in "
                  "daily changes.", "The lowest error wins. If 'Last price' wins, nothing beats 'tomorrow = today'."),
-    "random": ("Random walk (ADF test)", "If price changes are random, past prices cannot predict the next one.",
+    "random": ("a random walk (ADF test)", "If price changes are random, past prices cannot predict the next one.",
                "This is normal for shares. It is a warning not to trust any forecast too much."),
-    "ml": ("Machine learning", "The computer studies 11 clues, such as recent returns and volume, to learn when a "
+    "ml": ("machine learning", "The computer studies 11 factors, such as recent returns and volume, to learn when a "
            "share rose the next day. A random forest is hundreds of small yes/no trees that vote.",
-           "Accuracy near the 'guessing' line means no real edge. Long bars are the clues that mattered."),
-    "algo": ("Algo trading", "A fixed rule buys and sells for you, with no emotion. Backtesting tries the rule on past "
+           "Accuracy near the 'guessing' line means no real edge. Long bars are the factors that mattered."),
+    "algo": ("algo trading", "A fixed rule buys and sells for you, with no emotion. Backtesting tries the rule on past "
              "prices.", "If the rule does not beat 'Buy and hold', simply holding was better."),
-    "sharpe": ("Sharpe ratio", "The extra return you earn for each unit of risk, above a safe deposit.",
-               "Higher is better. Below 0 means a fixed deposit did better."),
-    "frontier": ("Efficient frontier", "Each dot is a different way to split your money. The upper edge holds the "
+    "sharpe": ("the Sharpe ratio", "Shows how much return a bank has generated relative to the risk taken. A higher "
+               "ratio generally indicates better risk-adjusted performance.",
+               "Above 1 is strong for a share. Below 0 means a safe deposit did better."),
+    "score": ("What do these measures mean?", "<b>Yearly return</b>: how fast your money grew each year. <b>Sharpe ratio</b>: return "
+              "relative to the risk taken; higher is generally better. <b>Yearly risk</b>: how much the price swings in a "
+              "normal year; lower is calmer. <b>Worst fall</b>: the biggest drop from a high point. <b>Days with a "
+              "gain</b>: share of days it closed higher. <b>Beta</b>: how much it moves when Bank Nifty moves 1%. "
+              "All of them come from daily closing prices on Yahoo Finance.",
+              "No single number decides it. A good bank usually pairs a high Sharpe ratio with a fall you could live with."),
+    "frontier": ("the efficient frontier", "Each dot is a different way to split your money. The upper edge holds the "
                  "best mixes: the most return for their risk.",
                  "Pick a point on the edge that matches how much swing you can live with."),
-    "correlation": ("Correlation", "How closely two shares move together, from −1 to +1.",
+    "correlation": ("correlation", "How closely two shares move together, from −1 to +1.",
                     "Near +1, they rise and fall together, so holding both spreads your risk less."),
-    "drawdown": ("Drawdown", "The fall from a high point to the lowest point after it.",
+    "drawdown": ("drawdown", "The fall from a high point to the lowest point after it.",
                  "The worst drawdown is the biggest drop you would have had to sit through."),
-    "backtest": ("Out-of-sample test", "Mixes are built on older years, then tried on later years they never saw.",
+    "backtest": ("an out-of-sample test", "Mixes are built on older years, then tried on later years they never saw.",
                  "A mix that only shines on its own data was luck, not skill."),
-    "sip": ("SIP and lump sum", "SIP puts a fixed amount in every month. A lump sum puts it all in on day one.",
-            "A lump sum wins when prices mostly rise. A SIP softens the damage of bad timing."),
     "pb_roe": ("P/B and ROE", "P/B is the price paid for each ₹1 of the bank's net worth. ROE is the profit made on "
                "each ₹100 of it.", "Banks above the line look pricey for their profit. Banks below look cheap."),
-    "projection": ("Good and bad case", "A range built from each bank's past return and risk. 1 future in 20 ends "
+    "projection": ("the good and bad case", "A range built from each bank's past return and risk. 1 future in 20 ends "
                    "above the good case and 1 in 20 below the bad case.", "Plan around the bad case."),
-    "beta": ("Beta", "How much a bank's share moves when Bank Nifty moves 1%.",
+    "beta": ("beta", "How much a bank's share moves when Bank Nifty moves 1%.",
              "Above 1 swings more than the market, below 1 swings less."),
     "cvar": ("VaR and CVaR", "VaR is the loss crossed on only 1 day in 20. CVaR is the average loss on those worst days.",
              "Smaller numbers are safer. CVaR shows how deep the bad days really go."),
-    "credit": ("Credit scoring", "How a bank guesses, from a loan application, how likely the borrower is to default. "
+    "credit": ("credit scoring", "How a bank guesses, from a loan application, how likely the borrower is to default. "
                "Here three models learn it from 1,000 past German borrowers, 300 of whom defaulted.",
                "This is the decision behind every bad loan (NPA) at banks like YES Bank and IndusInd."),
-    "auc": ("Accuracy and AUC", "Accuracy is the share of borrowers judged right. AUC: pick one defaulter and one good "
-            "borrower at random; how often does the model rank the defaulter as riskier?",
+    "auc": ("AUC", "<b>Accuracy</b> is the share of cases the model judged right. <b>AUC</b> shows how well it tells the two "
+            "outcomes apart: pick one case of each at random, and how often does it rank them the right way round?",
             "AUC 0.5 is a coin toss and 1 is perfect. Around 0.8 is good for credit data."),
-    "cutoff": ("Cost of mistakes", "Approving a borrower who defaults costs the bank 5 times more than turning away one "
+    "cutoff": ("the cost of a mistake", "Approving a borrower who defaults costs the bank 5 times more than turning away one "
                "who would repay. So the cut-off should be low: about a 1 in 6 chance of default.",
                "Move the slider and watch the total cost. The lowest point is the cheapest rule."),
-    "importance": ("What the model relies on", "Shuffle one fact at random and see how much worse the model gets. "
+    "importance": ("feature importance", "Shuffle one fact at random and see how much worse the model gets. "
                    "The bigger the drop, the more it relies on that fact.",
                    "Long bars matter. Bars near zero could be dropped without loss."),
-    "tree": ("Decision tree", "A set of yes/no questions asked one after another, ending in a verdict.",
+    "tree": ("a decision tree", "A set of yes/no questions asked one after another, ending in a verdict.",
              "Follow a path from the top. Each end shows how many of those borrowers defaulted."),
-    "fairness": ("Fairness check", "Sex and foreign-worker status are left out of the model, because lending on them is "
+    "fairness": ("the fairness check", "Sex and foreign-worker status are left out of the model, because lending on them is "
                  "discrimination. Other facts, such as age or job, can still stand in for them.",
                  "Compare the approval rates across groups. A big gap needs a good reason."),
-    "risk_share": ("Risk share", "How much of the portfolio's ups and downs come from each bank.",
+    "risk_share": ("risk share", "How much of the portfolio's ups and downs come from each bank.",
                    "A bank with a bigger risk share than money share is the one that rocks the boat."),
 }
 
@@ -619,36 +706,35 @@ RULES = {  # one line per trading rule, shown under the rule you pick
 
 
 def explain(key, what=None, read=None):
-    """A short 'in plain words' note, placed right next to the result it explains."""
+    """A '?' next to a result: closed until the visitor opens it, so the page stays short for those who know the term."""
     name, text, how = TERMS.get(key, (key, "", ""))
     text, how = what or text, read if read is not None else how
-    st.html(f'<div class="plain"><span class="q">?</span><div><b>{name}:</b> {text}'
-            + (f'<span class="read">{how}</span>' if how else "") + "</div></div>")
+    ask = name if name.endswith("?") else f'What {"are" if " and " in name else "is"} <b>{name}</b>?'
+    st.html(f'<details class="plain"><summary><span class="q">?</span><span>{ask}</span></summary>'
+            f'<div class="say">{text}' + (f'<span class="read">{how}</span>' if how else "") + "</div></details>")
 
 
 # ---------------------------------------------------------------- the story, in order
 STORY = [
     ("", "views/home.py", NAME, ":material/asterisk:", "Meet the banks and see how they have done."),
     ("1 · Meet the banks", "views/screener.py", "Bank Screener", ":material/filter_list:",
-     "Sort and filter every listed bank by value, profit and risk."),
+     "Which banks match what you are looking for?"),
     ("1 · Meet the banks", "views/compare.py", "Compare Banks", ":material/compare_arrows:",
-     "Put 2 to 20 banks side by side."),
+     "How does one bank stack up against another?"),
     ("1 · Meet the banks", "views/risk.py", "Risk Forecast", ":material/speed:",
      "How risky is each bank now, and what could happen next?"),
     ("2 · How they move together", "views/shocks.py", "Shocks (VAR)", ":material/bolt:",
-     "If one bank falls, who else gets hit?"),
+     "If one bank falls, which others react?"),
     ("2 · How they move together", "views/ardl.py", "ARDL", ":material/timeline:",
      "Do past moves and other banks explain today's move?"),
     ("3 · Look ahead", "views/forecast.py", "Forecasting", ":material/query_stats:",
-     "Nine time-series models, ARIMA included, race to predict the price."),
+     "Where could the share price go in the next few weeks?"),
     ("3 · Look ahead", "views/ml.py", "Machine Learning", ":material/psychology:",
-     "Can a random forest tell if a share will rise tomorrow?"),
-    ("3 · Look ahead", "views/credit.py", "Credit Risk", ":material/credit_score:",
-     "Would a bank lend to this person? Models learn from 1,000 real borrowers."),
+     "Can we predict tomorrow's stock movement?"),
     ("4 · Put your money to work", "views/planner.py", "Invest Planner", ":material/savings:",
-     "Enter your money and how many banks: get a buy list."),
+     "How can I allocate my money?"),
     ("4 · Put your money to work", "views/portfolio.py", "Portfolio", ":material/donut_small:",
-     "How should you split your money? Build your own mix."),
+     "Which mix gives the best return for its risk?"),
     ("4 · Put your money to work", "views/algo.py", "Algo Trading", ":material/candlestick_chart:",
      "Does a trading rule beat simply holding?"),
     ("4 · Put your money to work", "views/calculator.py", "Calculator", ":material/calculate:",
@@ -656,6 +742,9 @@ STORY = [
     ("5 · Decide", "views/verdict.py", "Final Verdict", ":material/gavel:",
      "Answer three questions and get your mix."),
 ]
+# Not part of the investor's journey: how a bank judges its borrowers. It has its own place in the menus.
+BANKERS = ("For bankers", "views/credit.py", "Credit Risk", ":material/credit_score:",
+           "How does a bank decide whom to lend to?")
 
 
 def _here():
@@ -789,6 +878,16 @@ def title(text, tag="", source=""):
     """The header of every analysis page, in the website's style: which step you are on, the question this page
     answers, the pages in this step, and Back / Next. `source` names extra data sources for the footer."""
     st.session_state["_source"] = source
+    if st.session_state.get("_page") == BANKERS[2]:
+        *head, last = text.split()
+        with st.container(key="pagehead"):
+            st.html(f'<div class="ph"><div class="ph-row"><span class="ph-kick">{BANKERS[0]} · the lender\'s side</span></div>'
+                    f'<h1 class="ph-title">{" ".join(head)} <em>{last}</em>'
+                    + (f'<span class="ph-tag">{tag}</span>' if tag else "") + f'</h1><p class="ph-q">{BANKERS[4]}</p></div>')
+            move = st.container(horizontal=True, key="moves", gap="small")
+            _link(move, STORY[0][1], "Home", "back", ":material/home:")
+            _link(move, STORY[1][1], "Investor pages", "next", ":material/arrow_forward:", right=True)
+        return
     i = _here()
     section, path, name, icon, question = STORY[i]
     all_steps = steps()
@@ -822,6 +921,16 @@ def next_step(path):
 
     In the phone view it becomes an app-style bar that stays at the bottom of the screen.
     """
+    if path == BANKERS[1]:
+        with st.container(key="pagefoot"):
+            st.html('<div class="pf"><span class="ph-kick">For bankers</span><h3>Back to investing</h3>'
+                    '<p>This page shows the lender\'s side. The five steps are for investors.</p></div>')
+            st.caption("Sources: " + sources(st.session_state.get("_source", "")))
+            move = st.container(horizontal=True, key="footmoves", gap="small")
+            _link(move, STORY[1][1], f"Go to {STORY[1][2]}", "fnext", ":material/arrow_forward:", right=True)
+            _link(move, STORY[0][1], "Home", "fhome", ":material/home:")
+            _link(move, "views/methods.py", "All methods", "fmethods", ":material/menu_book:")
+        return
     paths = [p for _, p, *_ in STORY]
     i = paths.index(path)
     if is_phone():
@@ -957,7 +1066,7 @@ def donut(weights, names, height=300, middle="", colours=None):
 
 
 def mix(weights, names, height=300, middle=""):
-    """Where the money goes: a donut for up to six banks, sorted bars when there are more."""
+    """How the money is split: a donut for up to six banks, sorted bars when there are more."""
     if len(names) <= FOCUS:
         return donut(weights, names, height, middle)
     keep = sorted(((w, n) for w, n in zip(weights, names) if w >= 0.005), reverse=True)
@@ -986,7 +1095,7 @@ SEQUENTIAL = [[0, "#141a45"], [1, "#519ced"]]
 
 def show(fig, key=None):
     st.plotly_chart(fig, width="stretch", key=key,
-                    config={"displaylogo": False, "displayModeBar": True,
+                    config={"displaylogo": False, "displayModeBar": "hover",  # out of the way of the legend until it is needed
                             "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"] + (
                                 ["zoom2d", "pan2d", "zoomIn2d", "zoomOut2d"] if is_phone() else [])})
 

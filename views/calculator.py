@@ -11,11 +11,10 @@ years, rf = ui.settings()
 MIX = f"Equal weight in {ui.group_name(list(close))}"
 
 ui.title("Investment Calculator")
-st.write("What would your money be worth today? Try one payment, or a fixed amount every month (a SIP).")
-ui.explain("sip")
+st.write("What would your money be worth today?")
 
 a, b, c = st.columns(3)
-monthly = a.segmented_control("How you invest", ["Monthly", "All at once"], default="Monthly") != "All at once"
+monthly = a.segmented_control("How you invest", ["Monthly (SIP)", "One time (lump sum)"], default="Monthly (SIP)") != "One time (lump sum)"
 amount = b.number_input("Amount each month (₹)" if monthly else "Amount (₹)", 100, 10_000_000,
                         5000 if monthly else 100_000, 500, key=f"amount_{monthly}")
 first, last = close.index[0].date(), close.index[-1].date()

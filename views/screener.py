@@ -17,8 +17,7 @@ groups = ui.group_of()
 mine = ui.chosen()
 
 ui.title("Bank Screener", source="Company figures from [Yahoo Finance](https://finance.yahoo.com/)")
-st.write(f"All {everything.shape[1]} listed banks side by side: how they are valued, how well they earn and how their "
-         "shares have done. Filter, sort, then pick banks to study.")
+st.write(f"All {everything.shape[1]} listed banks in one table. Set the filters, then tick the banks you like to compare them.")
 
 
 @st.cache_data(show_spinner="Measuring every bank...")
@@ -64,7 +63,7 @@ SCREENS = {
     "Highest ROE": S("Quality", "Return on equity of 15% or more. Highest first.", lambda t: t["ROE"] >= 0.15, ("ROE", False)),
     "Highest ROA": S("Quality", "Return on assets of 1.2% or more. Highest first.", lambda t: t["ROA"] >= 0.012, ("ROA", False)),
     "Strong margins": S("Quality", "Net interest margin of 3.5% or more. Strongest first.", lambda t: t["NIM"] >= 0.035, ("NIM", False)),
-    "Efficient banks": S("Quality", "Running costs 30% of income or less (on Yahoo's figures the middle bank is "
+    "Efficient banks": S("Quality", "Running costs 30% of income or less (on Yahoo's figures the median bank is "
                                     "about 33%). Leanest first.",
                          lambda t: t["Cost to income"] <= 0.30, ("Cost to income", True)),
     "Quality at a fair price": S("Quality", "ROE 14%+, ROA 1%+ and P/B under 2.5. Most profitable and cheapest first.",
@@ -120,196 +119,250 @@ def rank(frame, order):
     return places.mean(axis=1).rank(method="min")
 
 
-def pick_only(theme):
-    """One quick screen at a time: choosing one clears the others."""
-    if st.session_state.get(f"qs_{theme}"):
-        for other in THEMES:
-            if other != theme:
-                st.session_state[f"qs_{other}"] = None
+KINDS = ["Private", "Government", "Small finance"]
+SIZES = {"Any size": (0, np.inf), "Large: ₹1 lakh crore or more": (100000, np.inf),
+         "Mid-size: ₹20,000 crore to ₹1 lakh crore": (20000, 100000), "Small: under ₹20,000 crore": (0, 20000)}
+# The basic filters: (label, measure, at most?, choices, help). "Any" switches a filter off.
+BASIC = [
+    ("P/E, at most", "P/E", True, [30, 20, 15, 12, 10, 8], "Price ÷ yearly profit per share. Lower can mean cheaper."),
+    ("P/B, at most", "P/B", True, [3, 2, 1.5, 1.2, 1, 0.8], "Price ÷ the bank's net worth per share. Lower can mean cheaper."),
+    ("Profitability: ROE, at least", "ROE", False, [5, 8, 10, 12, 14, 16], "Yearly profit on each ₹100 of shareholders' money."),
+    ("Growth: loans (YoY), at least", "Loan growth", False, [5, 10, 15, 20, 25], "How much the bank's loans grew over the last year."),
+    ("Financial health: ROA, at least", "ROA", False, [0.5, 0.8, 1, 1.2, 1.5],
+     "Yearly profit on each ₹100 the bank owns or has lent. Above 1% is healthy for a bank."),
+]
 
 
-with st.container(border=True):
-    mode = st.segmented_control("How to screen", ["Quick screens", "Build your own"], default="Quick screens",
-                                key="screen_mode") or "Quick screens"
-    kinds = st.pills("Kinds of bank", ["Private", "Government", "Small finance"], selection_mode="multi",
-                     default=["Private", "Government", "Small finance"], key="screen-kinds") or \
-        ["Private", "Government", "Small finance"]
-    pool = table[table["Kind"].isin(kinds)]
-    if mode == "Quick screens":
-        st.caption(f"{len(SCREENS)} ready-made screens. The number on each is how many banks pass it. "
-                   "Pick one, or none to see every bank.")
-        counts = {name: int(spec["test"](pool).fillna(False).sum()) for name, spec in SCREENS.items()}
-        for row in range(0, len(THEMES), 2):
-            for col, theme in zip(st.columns(2), THEMES[row:row + 2]):
-                col.pills(theme, [n for n, v in SCREENS.items() if v["theme"] == theme], key=f"qs_{theme}",
-                          format_func=lambda n: f"{n} · {counts[n]}", on_change=pick_only, args=(theme,))
-        preset = next((st.session_state.get(f"qs_{t}") for t in THEMES if st.session_state.get(f"qs_{t}")), None)
-        if preset:
-            spec = SCREENS[preset]
-            passes, order, about = spec["test"](pool).fillna(False), spec["order"], spec["about"]
+def unit(col, v):
+    return v if v == "Any" else f"{v:g}%" if col in PCT else f"{v:g}×"
+
+
+def reset():
+    """Every filter back to 'show everything'. Values are set, not deleted, so the controls on screen follow."""
+    st.session_state.update({"flt_names": [], "flt_kinds": KINDS, "flt_size": "Any size", "flt_theme": None,
+                             "screen_mode": "Ready-made", **{f"flt_{row[1]}": "Any" for row in BASIC}})
+    for theme in (None, *THEMES):
+        st.session_state[f"flt_preset_{theme}"] = None
+    st.session_state.pop("own_rules", None)
+
+
+def panel_head(box, on):
+    note = f"{on} in use" if on else "none in use"
+    box.html(f'<div class="fh">Filters<span>{note}</span></div>')
+
+
+phone = ui.is_phone()
+if phone:
+    side = main = st.container()
+else:
+    side, main = st.columns([1, 2.7], gap="medium")
+with side.container(key="filters"):
+    head = st.empty()
+    basics = st.expander("Show the basic filters") if phone else st.container()
+    with basics:
+        wanted = st.multiselect("Bank name", list(table.index), key="flt_names", placeholder="All banks",
+                                filter_mode="contains", help="Type a name to see only that bank, or a few.")
+        kinds = st.pills("Kind of bank", KINDS, selection_mode="multi", default=KINDS, key="flt_kinds") or KINDS
+        size_pick = st.selectbox("Market value", list(SIZES), key="flt_size")
+        limits = []
+        for text, col, most, choices, help_ in BASIC:
+            v = st.select_slider(text, ["Any", *choices], key=f"flt_{col}", help=help_,
+                                 format_func=lambda v, col=col: str(unit(col, v)))
+            if v != "Any":
+                limits.append((col, most, v))
+    low_cap, high_cap = SIZES[size_pick]
+    keep = table["Kind"].isin(kinds)
+    if wanted:
+        keep &= table.index.isin(wanted)
+    if size_pick != "Any size":
+        keep &= (table[CAP] >= low_cap) & (table[CAP] < high_cap)
+    for col, most, v in limits:
+        limit = v / 100 if col in PCT else v
+        keep &= ((table[col] > 0) & (table[col] <= limit)) if most else (table[col] >= limit)
+    pool = table[keep.fillna(False).astype(bool)]
+
+    with st.expander("Advanced filters", icon=":material/tune:"):
+        mode = st.segmented_control("How to screen", ["Ready-made", "Build your own"], default="Ready-made",
+                                    key="screen_mode") or "Ready-made"
+        if mode == "Ready-made":
+            counts = {name: int(spec["test"](pool).fillna(False).sum()) for name, spec in SCREENS.items()}
+            theme = st.pills("Theme", THEMES, key="flt_theme", help="Leave this empty to see every screen.")
+            offered = [n for n, v in SCREENS.items() if theme in (None, v["theme"])]
+            preset = st.selectbox(f"Screen ({len(offered)} to choose from)", offered, index=None, key=f"flt_preset_{theme}",
+                                  placeholder="Choose a screen", filter_mode="contains",
+                                  format_func=lambda n: f"{n} ({counts[n]})",
+                                  help="Includes risk-adjusted, turnaround and other specialised screens. The number is how many banks pass.")
+            if preset:
+                spec = SCREENS[preset]
+                passes, order, about = spec["test"](pool).fillna(False), spec["order"], spec["about"]
+            else:
+                passes, order, about = pool.index == pool.index, ((CAP, False),), "Biggest bank first."
+            title_of_screen = preset or ("Banks that match" if len(pool) < len(table) else "All banks")
         else:
-            passes, order, about = pool.index == pool.index, ((CAP, False),), "Every listed bank, biggest first."
-        title_of_screen = preset or "All banks"
-    else:
-        # Build your own: any number of conditions, like a screening website
-        MEASURES = [CAP, "Price", "P/E", "P/B", "ROE", "ROA", "NIM", "Cost to income", "Loan growth", "Profit growth",
-                    "Dividend yield", "Yearly return", "Yearly risk", "Sharpe", "Worst fall", "Beta",
-                    "Where in 52-week range", "Analyst upside", "Analysts"]
-        MEASURES = [m for m in MEASURES if m in table]
-        if "own_rules" not in st.session_state:
-            st.session_state["own_rules"] = [{"id": 0, "m": "ROE"}, {"id": 1, "m": "P/B"}]
-            st.session_state["own_next"] = 2
+            # Build your own: any number of conditions, like a screening website
+            MEASURES = [CAP, "Price", "P/E", "P/B", "ROE", "ROA", "NIM", "Cost to income", "Loan growth", "Profit growth",
+                        "Dividend yield", "Yearly return", "Yearly risk", "Sharpe", "Worst fall", "Beta",
+                        "Where in 52-week range", "Analyst upside", "Analysts"]
+            MEASURES = [m for m in MEASURES if m in table]
+            if "own_rules" not in st.session_state:
+                st.session_state["own_rules"] = [{"id": 0, "m": "ROE"}, {"id": 1, "m": "P/B"}]
+                st.session_state["own_next"] = 2
 
-        def add_rule():
-            st.session_state["own_rules"].append({"id": st.session_state["own_next"], "m": "NIM"})
-            st.session_state["own_next"] += 1
+            def add_rule():
+                st.session_state["own_rules"].append({"id": st.session_state["own_next"], "m": "NIM"})
+                st.session_state["own_next"] += 1
 
-        def drop_rule(rid):
-            st.session_state["own_rules"] = [r for r in st.session_state["own_rules"] if r["id"] != rid]
+            def drop_rule(rid):
+                st.session_state["own_rules"] = [r for r in st.session_state["own_rules"] if r["id"] != rid]
 
-        st.caption("Add conditions; a bank must pass all of them. Values in % where the measure is a percentage.")
-        passes, rules = pool.index == pool.index, []
-        for rule in st.session_state["own_rules"]:
-            rid = rule["id"]
-            a, b, c, d = st.columns([3, 2, 2, 0.7], vertical_alignment="bottom")
-            m = a.selectbox("Measure", MEASURES, index=MEASURES.index(rule["m"]) if rule["m"] in MEASURES else 0,
-                            key=f"own_m_{rid}", label_visibility="collapsed")
-            rule["m"] = m
-            low = m in LOWER_IS_BETTER
-            op = b.selectbox("Is", ["at most", "at least"] if low else ["at least", "at most"], key=f"own_op_{rid}_{m}",
-                             label_visibility="collapsed")
-            scale = 100 if m in PCT else 1
-            typical = float(pool[m].median() * scale) if pool[m].notna().any() else 0.0
-            value = c.number_input("Value", value=round(typical, 1 if scale == 100 else 2), key=f"own_v_{rid}_{m}", label_visibility="collapsed",
-                                   format="%.2f", help=f"Middle value now: {typical:,.2f}{'%' if scale == 100 else ''}")
-            d.button("", icon=":material/close:", key=f"own_x_{rid}", on_click=drop_rule, args=(rid,),
-                     help="Remove this condition")
-            test = pool[m] * scale >= value if op == "at least" else pool[m] * scale <= value
-            passes = passes & test.fillna(False)
-            rules.append((m, op, value, scale))
-        e, f, g = st.columns([2, 3, 2], vertical_alignment="bottom")
-        e.button("Add a condition", icon=":material/add:", on_click=add_rule, disabled=len(st.session_state["own_rules"]) >= 8)
-        sort_options = ["All conditions together"] + MEASURES
-        sort_by = f.selectbox("Rank by", sort_options, key="own_sort")
-        if sort_by == "All conditions together" and rules:
-            order = tuple((m, op == "at most") for m, op, _, _ in rules)
-        else:
-            col = rules[0][0] if sort_by == "All conditions together" else sort_by
-            order = ((col, col in LOWER_IS_BETTER),)
-        g.metric("Banks that pass", int(np.asarray(passes).sum()))
-        about = "Your screen: " + (" and ".join(
-            f"{m} {op} {v:,.2f}{'%' if sc == 100 else ''}" for m, op, v, sc in rules) or "no conditions yet") + "."
-        title_of_screen = "Your screen"
+            st.caption("Add conditions; a bank must pass all of them. Values in % where the measure is a percentage.")
+            passes, rules = pool.index == pool.index, []
+            for rule in st.session_state["own_rules"]:
+                rid = rule["id"]
+                a = st.container()
+                b, c, d = st.columns([2, 2, 0.9], vertical_alignment="bottom")
+                m = a.selectbox("Measure", MEASURES, index=MEASURES.index(rule["m"]) if rule["m"] in MEASURES else 0,
+                                key=f"own_m_{rid}", label_visibility="collapsed")
+                rule["m"] = m
+                low = m in LOWER_IS_BETTER
+                op = b.selectbox("Is", ["at most", "at least"] if low else ["at least", "at most"], key=f"own_op_{rid}_{m}",
+                                 label_visibility="collapsed")
+                scale = 100 if m in PCT else 1
+                typical = float(pool[m].median() * scale) if pool[m].notna().any() else 0.0
+                value = c.number_input("Value", value=round(typical, 1 if scale == 100 else 2), key=f"own_v_{rid}_{m}", label_visibility="collapsed",
+                                       format="%.2f", help=f"Median now: {typical:,.2f}{'%' if scale == 100 else ''}")
+                d.button("", icon=":material/close:", key=f"own_x_{rid}", on_click=drop_rule, args=(rid,),
+                         help="Remove this condition")
+                test = pool[m] * scale >= value if op == "at least" else pool[m] * scale <= value
+                passes = passes & test.fillna(False)
+                rules.append((m, op, value, scale))
+            e = f = g = st.container()
+            e.button("Add a condition", icon=":material/add:", on_click=add_rule, disabled=len(st.session_state["own_rules"]) >= 8)
+            sort_options = ["All conditions together"] + MEASURES
+            sort_by = f.selectbox("Rank by", sort_options, key="own_sort")
+            if sort_by == "All conditions together" and rules:
+                order = tuple((m, op == "at most") for m, op, _, _ in rules)
+            else:
+                col = rules[0][0] if sort_by == "All conditions together" else sort_by
+                order = ((col, col in LOWER_IS_BETTER),)
+            g.metric("Banks that pass", int(np.asarray(passes).sum()))
+            about = "Your screen: " + (" and ".join(
+                f"{m} {op} {v:,.2f}{'%' if sc == 100 else ''}" for m, op, v, sc in rules) or "no conditions yet") + "."
+            title_of_screen = "Your screen"
+
+    used = len(limits) + bool(wanted) + (size_pick != "Any size") + (len(kinds) < len(KINDS)) + (
+        bool(preset) if mode == "Ready-made" else len(rules))
+    panel_head(head, used)
+    st.button("Clear all filters", icon=":material/filter_alt_off:", on_click=reset, disabled=not used, width="stretch")
 
 shown = pool[np.asarray(passes)].copy()
 shown["Rank"] = rank(shown, order)
 shown = shown.sort_values(["Rank", CAP], ascending=[True, False])
 focus_cols = list(dict.fromkeys(col for col, _ in order))
-st.caption(about)
 if shown.empty:
-    st.warning("No bank passes this screen. Loosen it a little, or include more kinds of bank.")
+    main.warning("No bank matches all of these filters. Loosen one, or clear them all.")
     ui.next_step("views/screener.py")
     st.stop()
 
-tiles = ui.grid(4, 4, 2)
-tiles[0].metric("Banks shown", f"{len(shown)} of {len(table)}", border=True)
-tiles[1].metric("Middle P/B", f"{shown['P/B'].median():.2f}×", border=True, help="Half the banks shown are above, half below.")
-tiles[2].metric("Middle ROE", ui.pct(shown["ROE"].median()), border=True)
-tiles[3].metric("Middle NIM", ui.pct(shown["NIM"].median(), 2), border=True)
+with main:
+    tiles = ui.grid(4, 4, 2)
+    tiles[0].metric("Banks shown", len(shown), help=f"Out of {len(table)} listed banks.", border=True)
+    tiles[1].metric("Median P/B", f"{shown['P/B'].median():.2f}×", border=True, help="Half the banks shown are above, half below.")
+    tiles[2].metric("Median ROE", ui.pct(shown["ROE"].median()), border=True)
+    tiles[3].metric("Median NIM", ui.pct(shown["NIM"].median(), 2), border=True)
 
-# ---------------------------------------------------------------- value map
-st.subheader("Price against profitability")
-st.write("Banks that earn more on their money (ROE) usually trade at a higher price-to-book. Banks **below** the "
-         "dashed line are priced lower than their ROE suggests; banks above it, higher.")
-ui.explain("pb_roe")
-KIND_COLOUR = {"Private": ui.PALETTE[0], "Government": ui.PALETTE[1], "Small finance": ui.PALETTE[2]}
-fit = shown.dropna(subset=["ROE", "P/B"])
-fit = fit[fit["ROE"] > 0]
-fig = go.Figure()
-if len(fit) >= 4:
-    slope, intercept = np.polyfit(fit["ROE"], fit["P/B"], 1)
-    xs = np.linspace(fit["ROE"].min(), fit["ROE"].max(), 20)
-    fig.add_trace(go.Scatter(x=xs, y=slope * xs + intercept, mode="lines", name="Typical P/B for the ROE",
-                             line=dict(color=ui.MUTED, dash="dash", width=1.5), hoverinfo="skip"))
-size = np.sqrt(shown["Market cap (₹ cr)"].fillna(1000))
-for kind, colour in KIND_COLOUR.items():
-    part = shown[shown["Kind"] == kind]
-    if part.empty:
-        continue
-    fig.add_trace(go.Scatter(
-        x=part["ROE"], y=part["P/B"], mode="markers+text", name=kind,
-        text=[b if b in mine else "" for b in part.index], textposition="top center",
-        marker=dict(size=8 + 34 * size[part.index] / size.max(), color=colour, opacity=0.85,
-                    line=dict(color=[ui.LIME if b in mine else ui.SURFACE for b in part.index],
-                              width=[3 if b in mine else 1.5 for b in part.index])),
-        customdata=np.stack([part.index, part["Market cap (₹ cr)"].fillna(0), part["NIM"].fillna(0) * 100], axis=1),
-        hovertemplate="<b>%{customdata[0]}</b><br>ROE %{x:.1%} · P/B %{y:.2f}<br>NIM %{customdata[2]:.2f}%"
-                      "<br>Market cap ₹%{customdata[1]:,.0f} cr<extra></extra>"))
-ui.style(fig, 460, x="Return on equity (ROE)", y="Price to book (P/B)", x_pct=True)
-fig.update_layout(hovermode="closest")
-ui.show(fig)
-st.caption("Bubble size is market value. Your chosen banks have a lime ring and a name.")
-
-# ---------------------------------------------------------------- the table
-st.subheader(f"{title_of_screen}: {len(shown)} banks, best first")
-st.caption("Ranked by " + " and ".join(f"{c} ({'lowest' if up else 'highest'} first)" for c, up in order) +
-           ". You can still sort by any column from its header. Tick rows on the left to study those banks: they "
-           "become your banks for every page, starting with Compare.")
-COLS = ["Rank", "Kind", "Price", *focus_cols, "Last year", "Where in 52-week range", CAP, "P/E", "P/B", "ROE", "ROA",
-        "NIM", "Cost to income", "Loan growth", "Profit growth", "Dividend yield", "Yearly return", "Yearly risk",
-        "Sharpe", "Worst fall", "Beta", "Analyst upside", "Analysts"]
-COLS = list(dict.fromkeys(COLS))
-view = shown[[c for c in COLS if c in shown]].copy()
-for c in PCT:
-    view[c] = view[c] * 100
-table_key = "screen-table-" + str(abs(hash(tuple(view.index))) % 10 ** 8)  # a new list starts with no ticks
-st.session_state["_screen_rows"] = list(view.index)
+    # ---------------------------------------------------------------- the table
+    st.subheader(f"{title_of_screen} ({len(shown)})")
+    st.caption(about + " Ranked by " + " and ".join(f"{c} ({'lowest' if up else 'highest'} first)" for c, up in order) +
+               ". Tap a column's name to sort by it. Tick rows to compare those banks.")
+    COLS = ["Rank", "Kind", "Price", *focus_cols, "Last year", "Where in 52-week range", CAP, "P/E", "P/B", "ROE", "ROA",
+            "NIM", "Cost to income", "Loan growth", "Profit growth", "Dividend yield", "Yearly return", "Yearly risk",
+            "Sharpe", "Worst fall", "Beta", "Analyst upside", "Analysts"]
+    COLS = list(dict.fromkeys(COLS))
+    view = shown[[c for c in COLS if c in shown]].copy()
+    for c in PCT:
+        view[c] = view[c] * 100
+    YOY = {"Loan growth": "Loan growth (YoY)", "Profit growth": "Profit growth (YoY)"}
+    table_key = "screen-table-" + str(abs(hash(tuple(view.index))) % 10 ** 8)  # a new list starts with no ticks
+    st.session_state["_screen_rows"] = list(view.index)
 
 
-def ticked():
-    """Ticked banks become the visitor's banks straight away, so the next pages use them."""
-    rows = st.session_state.get(table_key, {}).get("selection", {}).get("rows", [])
-    names = [st.session_state["_screen_rows"][i] for i in rows if i < len(st.session_state["_screen_rows"])]
-    if len(names) >= 2:
-        st.session_state["banks"] = names[:ui.MOST]
+    def ticked():
+        """Ticked banks become the visitor's banks straight away, so the next pages use them."""
+        rows = st.session_state.get(table_key, {}).get("selection", {}).get("rows", [])
+        names = [st.session_state["_screen_rows"][i] for i in rows if i < len(st.session_state["_screen_rows"])]
+        if len(names) >= 2:
+            st.session_state["banks"] = names[:ui.MOST]
 
 
-picked = st.dataframe(
-    view, width="stretch", height=min(36 * len(view) + 40, 640), on_select=ticked, selection_mode="multi-row",
-    key=table_key, column_config={
-        "Rank": st.column_config.NumberColumn("#", format="%d", width="small", help="Place on this screen, best first."),
-        "Price": st.column_config.NumberColumn("Price (₹)", format="%.2f", help="Latest closing price."),
-        "Last year": st.column_config.LineChartColumn("Last year", help="Weekly closing prices over the last year."),
-        "Where in 52-week range": st.column_config.ProgressColumn(
-            "52-week range", min_value=0, max_value=100, format="%.0f%%",
-            help="0% is the year's low, 100% the year's high."),
-        CAP: st.column_config.NumberColumn(format="%.0f"),
-        "P/E": st.column_config.NumberColumn(format="%.1f"), "P/B": st.column_config.NumberColumn(format="%.2f"),
-        "Sharpe": st.column_config.NumberColumn(format="%.2f"), "Beta": st.column_config.NumberColumn(format="%.2f"),
-        "Analysts": st.column_config.NumberColumn(format="%d"),
-        **{c: st.column_config.NumberColumn(c, format="%.2f%%" if c in ("ROA", "NIM", "Dividend yield") else "%.1f%%",
-                                            help=fundamentals.COLUMNS.get(c))
-           for c in PCT if c != "Where in 52-week range"}})
-rows = picked.selection.rows if picked and picked.selection else []
-chosen_rows = [view.index[i] for i in rows if i < len(view)][:ui.MOST]
-x, y = st.columns([3, 1], vertical_alignment="center")
-if len(chosen_rows) >= 2:
-    def study(names=tuple(chosen_rows)):
-        st.session_state["banks"] = list(names)
-        st.session_state["_to_compare"] = True
+    picked = st.dataframe(
+        view, width="stretch", height=min(36 * len(view) + 40, 640), on_select=ticked, selection_mode="multi-row",
+        key=table_key, column_config={
+            "Rank": st.column_config.NumberColumn("#", format="%d", width="small", help="Place on this screen, best first."),
+            "Price": st.column_config.NumberColumn("Price (₹)", format="%.2f", help="Latest closing price."),
+            "Last year": st.column_config.LineChartColumn("Last year", help="Weekly closing prices over the last year."),
+            "Where in 52-week range": st.column_config.ProgressColumn(
+                "52-week range", min_value=0, max_value=100, format="%.0f%%",
+                help="0% is the year's low, 100% the year's high."),
+            CAP: st.column_config.NumberColumn(format="%.0f"),
+            "P/E": st.column_config.NumberColumn(format="%.1f"), "P/B": st.column_config.NumberColumn(format="%.2f"),
+            "Sharpe": st.column_config.NumberColumn(format="%.2f"), "Beta": st.column_config.NumberColumn(format="%.2f"),
+            "Analysts": st.column_config.NumberColumn(format="%d"),
+            **{c: st.column_config.NumberColumn(YOY.get(c, c), format="%.2f%%" if c in ("ROA", "NIM", "Dividend yield") else "%.1f%%",
+                                                help=fundamentals.COLUMNS.get(c))
+               for c in PCT if c != "Where in 52-week range"}})
+    rows = picked.selection.rows if picked and picked.selection else []
+    chosen_rows = [view.index[i] for i in rows if i < len(view)][:ui.MOST]
+    x, y = st.columns([2.2, 1], vertical_alignment="center")
+    if len(chosen_rows) >= 2:
+        def study(names=tuple(chosen_rows)):
+            st.session_state["banks"] = list(names)
+            st.session_state["_to_compare"] = True
 
-    x.button(f"Compare these {len(chosen_rows)} banks", type="primary", icon=":material/compare_arrows:", on_click=study)
-    if st.session_state.pop("_to_compare", False):
-        st.switch_page("views/compare.py")
-    x.caption("They are now your banks: " + ", ".join(chosen_rows[:6]) + (f" and {len(chosen_rows) - 6} more" if len(chosen_rows) > 6 else "") + ".")
-else:
-    x.caption(":material/info: Tick at least 2 banks in the table to study them together"
-              + (" (1 ticked so far)." if len(chosen_rows) == 1 else "."))
-with y:
-    ui.download(view.drop(columns=["Last year"]).round(3), "screener")
+        x.button(f"Compare these {len(chosen_rows)} banks", type="primary", icon=":material/compare_arrows:", on_click=study)
+        if st.session_state.pop("_to_compare", False):
+            st.switch_page("views/compare.py")
+        x.caption("They are now your banks: " + ", ".join(chosen_rows[:6]) + (f" and {len(chosen_rows) - 6} more" if len(chosen_rows) > 6 else "") + ".")
+    else:
+        x.caption(":material/info: Tick at least 2 banks in the table to study them together"
+                  + (" (1 ticked so far)." if len(chosen_rows) == 1 else "."))
+    with y:
+        ui.download(view.drop(columns=["Last year"]).round(3), "screener", "Download")
+
+    # ---------------------------------------------------------------- value map
+    st.subheader("Price against profitability")
+    st.write("Banks **below** the dashed line look cheap for the profit they make. Banks above it look expensive.")
+    ui.explain("pb_roe")
+    KIND_COLOUR = {"Private": ui.PALETTE[0], "Government": ui.PALETTE[1], "Small finance": ui.PALETTE[2]}
+    fit = shown.dropna(subset=["ROE", "P/B"])
+    fit = fit[fit["ROE"] > 0]
+    fig = go.Figure()
+    if len(fit) >= 4:
+        slope, intercept = np.polyfit(fit["ROE"], fit["P/B"], 1)
+        xs = np.linspace(fit["ROE"].min(), fit["ROE"].max(), 20)
+        fig.add_trace(go.Scatter(x=xs, y=slope * xs + intercept, mode="lines", name="Typical P/B for the ROE",
+                                 line=dict(color=ui.MUTED, dash="dash", width=1.5), hoverinfo="skip"))
+    size = np.sqrt(shown["Market cap (₹ cr)"].fillna(1000))
+    for kind, colour in KIND_COLOUR.items():
+        part = shown[shown["Kind"] == kind]
+        if part.empty:
+            continue
+        fig.add_trace(go.Scatter(
+            x=part["ROE"], y=part["P/B"], mode="markers+text", name=kind,
+            text=[b if b in mine else "" for b in part.index], textposition="top center",
+            marker=dict(size=8 + 34 * size[part.index] / size.max(), color=colour, opacity=0.85,
+                        line=dict(color=[ui.LIME if b in mine else ui.SURFACE for b in part.index],
+                                  width=[3 if b in mine else 1.5 for b in part.index])),
+            customdata=np.stack([part.index, part["Market cap (₹ cr)"].fillna(0), part["NIM"].fillna(0) * 100], axis=1),
+            hovertemplate="<b>%{customdata[0]}</b><br>ROE %{x:.1%} · P/B %{y:.2f}<br>NIM %{customdata[2]:.2f}%"
+                          "<br>Market cap ₹%{customdata[1]:,.0f} cr<extra></extra>"))
+    ui.style(fig, 460, x="Return on equity (ROE)", y="Price to book (P/B)", x_pct=True)
+    fig.update_layout(hovermode="closest")
+    ui.show(fig)
+    st.caption("Bubble size is market value. Your chosen banks have a lime ring and a name.")
 
 # ---------------------------------------------------------------- rankings and history
-rank, years_tab = st.tabs(["Rank by one measure", "Year by year"])
+rank, years_tab = st.tabs(["Rank by one measure", "Annual accounts"])
 with rank:
     measure = st.selectbox("Measure", [c for c in COLS if c not in ("Rank", "Kind", "Last year", "Price")],
                            index=[c for c in COLS if c not in ("Rank", "Kind", "Last year", "Price")].index("ROE"))

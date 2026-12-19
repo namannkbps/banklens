@@ -4,7 +4,7 @@
 
 **Live app: https://banklens-india.streamlit.app**
 
-BankLens analyses every bank listed on the NSE, with live prices from Yahoo Finance: 41 banks, including private, government, small finance and payments banks. Pick any 2 to 20 of them in the sidebar, or use a quick pick such as "Government banks". Pages that draw one coloured line per bank show 6 at a time and let you choose which, because six colours is the most that stay easy to tell apart. The app starts with the four banks our group studied: YES Bank, Federal Bank, Kotak Mahindra Bank and IndusInd Bank.
+BankLens analyses every bank listed on the NSE, with live prices from Yahoo Finance: 41 banks, including private, government, small finance and payments banks. Pick any 2 to 20 of them by typing a name on Compare Banks, or use a quick pick such as "Government banks". Pages that draw one coloured line per bank show 6 at a time and let you choose which, because six colours is the most that stay easy to tell apart. The app starts with the four banks our group studied: YES Bank, Federal Bank, Kotak Mahindra Bank and IndusInd Bank.
 
 The Welcome page is an interactive website, written in HTML, CSS and JavaScript in `web/` and fed with live numbers from Python:
 
@@ -21,24 +21,24 @@ It has two layouts with the same design:
 
 ## The journey
 
-The pages follow the questions an investor would ask, in order.
+The pages follow the questions an investor would ask, in order: how good is this bank, do the banks move together, where could prices go, how should I invest, and what do I do now?
 
 | Step | Page | What it does |
 |---|---|---|
 | Start | Welcome | The interactive website described above |
-| 1 · Meet the banks | Bank Screener | All 41 banks with live company figures (market value, P/E, P/B, ROE, ROA, net interest margin, cost to income, loan and profit growth, dividend yield, 52-week range, analyst targets) and share measures (return, risk, Sharpe, worst fall, beta). 26 quick screens in seven themes (value, quality, growth, income, safety, momentum, size) with a count on each, or build your own screen from any measures; results ranked best first. Ticked banks become your banks and carry into Compare. A price-against-profitability map, rankings and four years of accounts |
-| | Compare Banks | 2 to 20 listed banks side by side: a scoreboard of wins, growth, correlation and calendar-year heatmaps. Starts with the banks ticked in the Screener |
+| 1 · Meet the banks | Bank Screener | All 41 banks with live company figures (market value, P/E, P/B, ROE, ROA, net interest margin, cost to income, loan and profit growth, dividend yield, 52-week range, analyst targets) and share measures (return, risk, Sharpe, worst fall, beta). The main filters (name, kind, market value, P/E, P/B, ROE, loan growth, ROA) stay in view on the left and the list updates at once; "Advanced filters" adds 26 ready-made screens in seven themes, or your own screen from any measures. Ticked banks become your banks and carry into Compare. A price-against-profitability map, rankings and four years of accounts |
+| | Compare Banks | A search bar (type a name, a short form like SBI, or a ticker, then press Enter) adds banks; tap one to remove it. 2 to 20 banks side by side: a scoreboard with Bank Nifty as the benchmark row and its latest value below, growth of ₹100, correlation, and annual and monthly performance. Starts with the banks ticked in the Screener |
 | | Risk Forecast | Today's risk from GARCH or ARCH, Value at Risk and 2,000 simulated futures |
 | 2 · How they move together | Shocks (VAR) | How a fall in one bank spreads to the others (cumulative or daily), variance decomposition, who leads whom, long-run links (VECM) |
 | | ARDL | How each bank responds to its own past and to the other banks, a what-if tool, a bounds test, and short-run against long-run effects |
 | 3 · Look ahead | Forecasting | Moving average, weighted moving average, single, double and triple exponential smoothing, AR, MA, ARMA and ARIMA, each tested on days it never saw |
 | | Machine Learning | Logistic regression, a decision tree and a random forest predicting tomorrow's direction, with feature importance and the tree's rules |
-| | Credit Risk | German Credit scoring: three models judge 1,000 borrowers, a cost-based cut-off (a bad loan costs 5 times a lost good one), what matters, the tree's rules in words, a fairness check, a loan applicant form, and upload of your own class file |
 | 4 · Put your money to work | Invest Planner | Enter your money, how many banks (2 to 20), how to choose them and how to split: get a buy list in whole shares, cash left over, expected dividends, a bad-year figure, how the plan would have done, a projection with monthly top-ups and where the risk comes from |
-| | Portfolio | Best Sharpe, minimum risk, maximum return and other mixes as pie charts, your own mix, the efficient frontier, and a side-by-side comparison |
+| | Portfolio | Best Sharpe, minimum risk, maximum return and other mixes, or your own, chosen on the left; the asset allocation, the efficient frontier, growth against other mixes and Bank Nifty, and how much each bank added |
 | | Algo Trading | 21 rules in four kinds (trend, overbought / oversold, breakout, volume): SMA, EMA, Golden cross, MACD, TRIX, ADX, Parabolic SAR, Supertrend, Ichimoku, Aroon, Momentum, RSI, Stochastic, Williams %R, Bollinger Bands, Donchian, CCI, On-Balance Volume, Money Flow Index, Chaikin Money Flow and VWAP, with your own settings, a trade log and a search for the best settings |
 | | Calculator | Monthly or one-time investing, compared with a safe deposit |
-| 5 · Decide | Final Verdict | A three-question quiz that gives a mix, a rating for each bank and a report to download |
+| 5 · Decide | Final Verdict | What the data shows first (insights, ratings, trading signals, predictability), then a sample mix from a three-question quiz, then a report to download |
+| For bankers (outside the investor's journey) | Credit Risk | German Credit scoring: three models judge 1,000 borrowers, a cost-based cut-off (a bad loan costs 5 times a lost good one), what matters, the tree's rules in words, a fairness check, a loan applicant form, and upload of your own class file |
 
 ## Run it on your computer
 
@@ -81,14 +81,14 @@ This is a class project, not investment advice. Released under the MIT licence (
 
 ## Plain words
 
-Every method has a short note right where its result is shown: what it is in one sentence and how to read it.
+Every method has a short note right where its result is shown: what it is in one sentence and how to read it. The note is folded behind a "?", so a beginner can open it and everyone else can skip it.
 The wording lives in `ui.TERMS` (and `ui.RULES` for the trading rules), so it is easy to change in one place.
 
 ## Live data and its sources
 
 | What | Live source | Saved copy |
 |---|---|---|
-| Share prices and Bank Nifty | Yahoo Finance (refreshed every hour) | `data/prices_snapshot.csv` |
+| Share prices and Bank Nifty | Yahoo Finance (refreshed in the background about every 10 minutes) | `data/prices_snapshot.csv` |
 | Company figures | Yahoo Finance (every 6 hours) | `data/fundamentals_snapshot.json` |
 | Risk-free rate | RBI home page: 91-day T-bill cut-off yield by default (every 3 hours) | `data/rates_snapshot.json` |
 | German Credit borrowers | UCI Machine Learning Repository (daily) | `data/german_credit.csv` |

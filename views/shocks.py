@@ -9,7 +9,7 @@ close, _, _ = ui.prices(limit=ui.FOCUS)
 years, rf = ui.settings()
 
 ui.title("Shocks", tag="VAR model")
-st.write("If one bank's share price suddenly drops, who else gets hit? This page models all the chosen banks together.")
+st.write("Choose a bank and a price move. See how the other banks usually react.")
 ui.explain("var_model")
 
 
@@ -38,8 +38,9 @@ others = [x for x in close if x != source]
 final = path.iloc[-1]
 hit = final[others].abs().idxmax()
 if size:
-    st.info(f"If **{source}** {'falls' if size < 0 else 'rises'} {abs(size):g}%, the model expects **{hit}** to react most: "
-            f"**{path[hit].iloc[0]:+.1f}%** the same day and **{final[hit]:+.1f}%** in total after 10 days.")
+    st.info(f"If **{source}** experiences a **{'negative' if size < 0 else 'positive'}** price movement of {abs(size):g}%, **{hit}** is "
+            "expected to show the strongest response among the selected banks.\n\n"
+            f"Estimated same-day impact: **{path[hit].iloc[0]:+.1f}%** · Estimated cumulative impact over 10 days: **{final[hit]:+.1f}%**")
 else:
     st.info("Move the slider to create a shock.")
 
@@ -65,8 +66,9 @@ if size:
              "already in the price." if after < abs(size) * 0.1 else
              "Part of the reaction comes **after the first day**, though effects this size can be noise.")
 
-who, drivers, long_run = st.tabs(["Who leads whom?", "What drives the surprises?", "Long-run links (VECM)"])
+who, drivers, long_run = st.tabs(["How bank stocks are connected", "What drives each bank's moves", "Long-term relationships between banks"])
 with who:
+    st.markdown("**Which bank influences another?**")
     ui.explain("granger")
     text = leads.map(lambda v: "" if v != v else f"{v:.2f}" + (" ✓" if v < 0.05 else "")).values
     ui.show(ui.heat(leads, text, [[0, "#519ced"], [0.05, "#24508c"], [0.051, "#1a1f45"], [1, "#1a1f45"]], 300, 0, 1,
@@ -92,19 +94,19 @@ with drivers:
 with long_run:
     ui.explain("vecm")
     if links == 0:
-        st.write(f"**No long-run link found** between the prices over {ui.period_name(years)}. Each bank can drift its own way.")
+        st.write(f"**No long-term relationship found** between the prices over {ui.period_name(years)}. Each bank can drift its own way.")
     else:
-        st.write(f"The test finds **{links} long-run link{'s' if links > 1 else ''}** between the prices.")
+        st.write(f"The test finds **{links} long-term relationship{'s' if links > 1 else ''}** between the prices.")
     st.dataframe(johansen, width="stretch", column_config={
         k: st.column_config.NumberColumn(format="%.2f") for k in johansen})
     st.caption("Johansen test. Read from the top: a link is found each time the statistic is above its limit. Stop at the first "
                "row where it is not.")
     if speed is not None:
-        st.write("**How strongly each bank is pulled back** towards the long-run link (VECM):")
+        st.write("**How strongly each bank is pulled back** towards the long-term relationship (VECM):")
         st.dataframe(speed, width="stretch", column_config={
             k: st.column_config.NumberColumn(format="%.4f") for k in speed})
     else:
-        st.write("A **VECM** is only used when there is a long-run link, so the VAR above is the right model here.")
+        st.write("A **VECM** is only used when there is a long-term relationship, so the VAR above is the right model here.")
 
 with st.expander("How this works"):
     st.markdown(f"""
@@ -116,7 +118,7 @@ with st.expander("How this works"):
 - **Granger test:** "leading" means the past of one bank improves the forecast of another. It doesn't prove cause.
 - **Total so far** is the cumulative impulse response: the day-by-day reactions added up. **Each day** shows them one by one.
 - **Integrated** series, like share prices, wander without a fixed level. That is why the VAR uses returns. If the prices
-  share a long-run link, a **VECM** (a VAR for integrated series) is used instead: see the last tab.
+  share a long-term relationship, a **VECM** (a VAR for integrated series) is used instead: see the last tab.
 - **ARDL or VAR?** ARDL explains one chosen bank. VAR treats all the banks equally and shows how shocks spread.
 """)
 

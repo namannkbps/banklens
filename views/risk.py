@@ -12,7 +12,6 @@ years, rf = ui.settings()
 returns = core.last_years(close.pct_change().dropna(), years)
 
 ui.title("Risk Forecast")
-st.write("How risky is each bank right now, and what range of results could you see in future?")
 now, future = st.tabs(["Risk today (GARCH)", "Possible futures (simulation)"])
 
 
@@ -23,12 +22,15 @@ with now:
     kind = st.segmented_control("Risk model", ["GARCH", "ARCH"], default="GARCH",
                                 help="ARCH(1) uses only yesterday's shock. GARCH(1,1) also remembers yesterday's risk.") or "GARCH"
     models = risk_now(returns, kind)
-    ui.explain("garch")
+    if kind == "GARCH":
+        ui.explain("garch")
+    else:
+        ui.explain("arch")
     cols = ui.grid(returns.shape[1], 4 if returns.shape[1] <= 4 else 3, 2)
     for col, bank in zip(cols, returns):
         m = models[bank]
         today, usual = m["forecast"][0], returns[bank].std() * np.sqrt(core.DAYS)
-        state = "calmer than usual" if today < usual * 0.9 else "stormier than usual" if today > usual * 1.1 else "about normal"
+        state = "calmer than usual" if today < usual * 0.9 else "riskier than usual" if today > usual * 1.1 else "about normal"
         col.metric(bank, ui.pct(today, 0), state, delta_color="off", delta_arrow="off", border=True,
                    help=f"Estimated yearly risk for the next trading day. The average for this period is {ui.pct(usual, 0)}.")
     today_risk = {b: float(models[b]["forecast"][0]) for b in returns}
@@ -47,16 +49,23 @@ with now:
     st.write(f"Each spike is a shock. After one, risk settles fastest in **{min(fade, key=fade.get)}** and slowest in "
              f"**{max(fade, key=fade.get)}**.")
 
-    st.subheader("How much could you lose tomorrow? (VaR)")
-    ui.explain("var_loss")
+    st.subheader("How much could you lose tomorrow?")
     a, b = st.columns(2)
     bank = a.selectbox("Bank", list(returns), key="risk_bank")
     amount = b.number_input("Amount you hold (₹)", 1000, 10_000_000, 100_000, 5000)
     m = models[bank]
-    st.info(f"On a bad day (1 in 20), you could lose **{ui.rupees(-m['bad_day'] * amount)} or more** on {ui.rupees(amount)} "
-            f"in {bank}. That is a fall of {ui.pct(-m['bad_day'])}.")
-    st.write(f"**Check:** this level should be crossed on about 5% of days. Over this period it was crossed on "
-             f"**{ui.pct(m['breaches'])}**.")
+    loss = ui.rupees(-m["bad_day"] * amount)
+    with st.container(border=True, key="varcard"):
+        st.html(f'<p class="lead">Based on the model, there is an estimated 5% chance that your {ui.rupees(amount)} '
+                f'investment in {bank} could lose more than <b>{loss}</b> over the next trading day.</p>')
+        v1, v2, v3, v4 = ui.grid(4, 4, 2)
+        v1.metric("Amount invested", ui.rupees(amount))
+        v2.metric("Estimated loss on a bad day", loss, f"a fall of {ui.pct(-m['bad_day'])}", delta_color="off", delta_arrow="off")
+        v3.metric("Confidence level", "95%", "19 days in 20 should be better", delta_color="off", delta_arrow="off")
+        v4.metric("Time horizon", "1 day", "the next trading day", delta_color="off", delta_arrow="off")
+        st.caption("This is an estimate, not the most you could lose. On rare days the loss can be larger. "
+                   f"**How well has it worked?** The limit should be crossed on about 5% of days. It was crossed on {ui.pct(m['breaches'])}.")
+    ui.explain("var_loss")
     with st.expander("Model details"):
         details = pd.DataFrame({x: {
             "Reaction to new shocks (alpha)": f"{v['alpha']:.2f}", "Memory of past risk (beta)": f"{v['beta']:.2f}",
@@ -98,18 +107,18 @@ with future:
     keep = np.unique(np.linspace(0, len(x) - 1, 120).astype(int))
     bands = np.percentile(paths[:, keep], [5, 25, 50, 75, 95], axis=0)
     fig = go.Figure()
-    for lower, upper, shade, label in [(0, 4, "rgba(42,120,214,0.14)", "90% of futures"), (1, 3, "rgba(42,120,214,0.28)", "Middle half")]:
+    for lower, upper, shade, label in [(0, 4, "rgba(42,120,214,0.14)", "90% of futures"), (1, 3, "rgba(42,120,214,0.28)", "Half of futures")]:
         fig.add_trace(go.Scatter(x=x[keep], y=bands[upper], mode="lines", line_width=0, showlegend=False, hoverinfo="skip"))
         fig.add_trace(go.Scatter(x=x[keep], y=bands[lower], mode="lines", line_width=0, fill="tonexty", fillcolor=shade,
                                  name=label, hoverinfo="skip"))
-    fig.add_trace(go.Scatter(x=x[keep], y=bands[2], mode="lines", name="Middle result", line=dict(color=ui.BLUE, width=2.5),
+    fig.add_trace(go.Scatter(x=x[keep], y=bands[2], mode="lines", name="Median result", line=dict(color=ui.BLUE, width=2.5),
                              customdata=np.stack([bands[0], bands[4]], axis=1),
-                             hovertemplate="Middle: ₹%{y:,.0f}<br>90% between ₹%{customdata[0]:,.0f} and ₹%{customdata[1]:,.0f}"))
+                             hovertemplate="Median: ₹%{y:,.0f}<br>90% between ₹%{customdata[0]:,.0f} and ₹%{customdata[1]:,.0f}"))
     fig.add_hline(y=amount, line_color="#9aa1ab", line_width=1, annotation_text="Amount invested", annotation_position="bottom right")
     ui.show(ui.style(fig, 420, x="Years from now", y="Value (₹)"))
     safe = amount * (1 + rf) ** horizon
     for col, (label, value) in zip(ui.grid(4, 4, 2), [
-            ("Poor result (1 in 20)", ui.rupees(low)), ("Middle result", ui.rupees(mid)),
+            ("Poor result (1 in 20)", ui.rupees(low)), ("Median result", ui.rupees(mid)),
             ("Chance of losing money", ui.pct((ends < amount).mean(), 0)),
             (f"Chance of beating {rf * 100:g}% a year", ui.pct((ends > safe).mean(), 0))]):
         col.metric(label, value, border=True)

@@ -9,7 +9,7 @@ _, rf = ui.settings()
 banks = list(close)
 
 ui.title("Final Verdict")
-st.write("The other pages combined into one answer. This page always uses both 1 year and 5 years.")
+st.write("First, what the data shows. Then your own mix, based on three questions.")
 
 
 @st.cache_data(show_spinner="Combining the results...")
@@ -27,12 +27,14 @@ def work(close, volume, rf):
 
 table, five, frontier, past, wins = work(close, volume, rf)
 
+st.subheader("What the data shows")
+st.caption("Model-generated insights from the last 1 and 5 years of share prices. They describe the past and are not recommendations.")
 best = table["5-year Sharpe"].astype(float).idxmax()
 worst = table["Worst fall"].astype(float).idxmin()
 calmest = table["Yearly risk"].astype(float).idxmin()
 for col, label, bank, note in zip(
         ui.grid(3, 3, 1),
-        ["Best reward for risk, 5 years", "Smallest swings, 5 years", "Biggest fall, 5 years"],
+        ["Best reward for risk, 5 years", "Lowest risk, 5 years", "Biggest fall, 5 years"],
         [best, calmest, worst],
         [f"Sharpe ratio {table.loc[best, '5-year Sharpe']:.2f}",
          f"{ui.pct(table.loc[calmest, 'Yearly risk'], 0)} yearly risk",
@@ -42,9 +44,39 @@ for col, label, bank, note in zip(
         st.markdown(f"#### {bank}")
         st.write(note)
 
+# ---------------------------------------------------------------- banks
+st.subheader("Bank ratings")
+icon = {"Strong": "🟢 Strong", "Mixed": "🟡 Mixed", "Weak": "🔴 Weak"}
+shown = table.copy()
+shown["Verdict"] = shown["Verdict"].map(icon)
+shown = shown.rename(columns={"1-year return": "Yearly return (1 yr)", "5-year return": "Yearly return (5 yrs)"})
+percent = ["Yearly return (1 yr)", "Yearly return (5 yrs)", "Yearly risk", "Worst fall"]
+sharpes = ["1-year Sharpe", "5-year Sharpe"]
+for k in percent:
+    shown[k] = shown[k].astype(float) * 100
+for k in sharpes:
+    shown[k] = shown[k].astype(float)
+shown = shown[["Verdict", *percent[:2], *sharpes, *percent[2:], "Signal now"]]
+st.dataframe(shown, width="stretch", column_config={
+    **ui.percent_columns(percent), **{k: st.column_config.NumberColumn(format="%.2f") for k in sharpes}})
+st.caption(f"**Strong**: earned more per year than the {rf * 100:.2f}% risk-free rate over both 1 and 5 years. "
+           "**Mixed**: over only one of them. **Weak**: over neither. Yearly risk and worst fall are over 5 years. "
+           "**Signal now** is from the SMA 12/26 rule.")
+
+left, right = st.columns(2)
+top = max(max(past.values()), 0)
+with left.container(border=True, height="stretch"):
+    st.markdown("**Trading signals**")
+    st.write(f"The SMA 12/26 rule beat simply holding in **{wins} of {2 * len(banks)}** tests "
+             f"({len(banks)} banks, 1 and 5 years, staying in cash on sell signals). " + ("Holding was usually better." if wins <= len(banks) else "The rule often helped."))
+with right.container(border=True, height="stretch"):
+    st.markdown("**Predictability**")
+    st.write(f"Past prices say very little. The last 5 days explain **at most {ui.pct(top)}** of any bank's daily moves (ARDL model).")
+
 # ---------------------------------------------------------------- quiz
-st.subheader("Find your mix")
-st.write("Answer three questions. Your answers pick a point on the efficient frontier, from safest to boldest.")
+st.subheader("Your sample mix")
+st.caption("Based on your three answers and the past 5 years. An illustration to learn from, not personal investment advice.")
+ui.explain("frontier")
 QUESTIONS = {
     "When will you need this money?": ["Within 3 years", "In 3 to 5 years", "After 5 years"],
     "Your shares fall 20% in a month. You would...": ["Sell", "Wait", "Buy more"],
@@ -77,35 +109,6 @@ with right:
     ui.style(fig, 340, x="Yearly risk", y="Average yearly return", x_pct=True, y_pct=True)
     fig.update_layout(hovermode="closest")
     ui.show(fig)
-
-# ---------------------------------------------------------------- banks
-st.subheader("Bank by bank")
-icon = {"Strong": "🟢 Strong", "Mixed": "🟡 Mixed", "Weak": "🔴 Weak"}
-shown = table.copy()
-shown["Verdict"] = shown["Verdict"].map(icon)
-shown = shown.rename(columns={"1-year return": "Yearly return (1 yr)", "5-year return": "Yearly return (5 yrs)"})
-percent = ["Yearly return (1 yr)", "Yearly return (5 yrs)", "Yearly risk", "Worst fall"]
-sharpes = ["1-year Sharpe", "5-year Sharpe"]
-for k in percent:
-    shown[k] = shown[k].astype(float) * 100
-for k in sharpes:
-    shown[k] = shown[k].astype(float)
-shown = shown[["Verdict", *percent[:2], *sharpes, *percent[2:], "Signal now"]]
-st.dataframe(shown, width="stretch", column_config={
-    **ui.percent_columns(percent), **{k: st.column_config.NumberColumn(format="%.2f") for k in sharpes}})
-st.caption(f"**Strong**: earned more per year than the {rf * 100:.2f}% risk-free rate over both 1 and 5 years. "
-           "**Mixed**: over only one of them. **Weak**: over neither. Yearly risk and worst fall are over 5 years. "
-           "**Signal now** is from the SMA 12/26 rule.")
-
-left, right = st.columns(2)
-top = max(max(past.values()), 0)
-with left.container(border=True, height="stretch"):
-    st.markdown("**Should you trade on signals?**")
-    st.write(("Probably not. " if wins <= len(banks) else "Possibly. ") + f"The SMA 12/26 rule beat simply holding in **{wins} of {2 * len(banks)}** tests "
-             f"({len(banks)} banks, 1 and 5 years, staying in cash on sell signals).")
-with right.container(border=True, height="stretch"):
-    st.markdown("**Can past prices predict these banks?**")
-    st.write(f"Hardly. In the ARDL model, the last 5 days explain **at most {ui.pct(top)}** of any bank's daily moves.")
 
 # ---------------------------------------------------------------- report
 mix_rows = "".join(f"<tr><td>{b}</td><td>{w * 100:.0f}%</td></tr>" for w, b in sorted(zip(weights, banks), reverse=True) if w >= 0.005)

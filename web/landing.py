@@ -83,7 +83,7 @@ SHORT = {"2 · How they move together": "2 · Move together", "4 · Put your mon
 
 def _menu():
     groups = []
-    for section, path, title, _, text in ui.STORY[1:]:
+    for section, path, title, _, text in [*ui.STORY[1:], ui.BANKERS]:
         name = SHORT.get(section, section)
         if not groups or groups[-1]["s"] != name:
             groups.append({"s": name, "pages": []})
@@ -93,14 +93,14 @@ def _menu():
 
 # One plain line for each page that uses a technical method, shown under its link on the website
 PLAIN = {
-    "Risk Forecast": "GARCH = how jumpy a share is today. VaR = a loss so big it should happen on only 1 day in 20.",
-    "Shocks (VAR)": "VAR = all your banks modelled together. VECM = the pull that keeps tied prices together.",
-    "ARDL": "Today's move explained by the bank's own past days and the other banks, short run and long run.",
-    "Forecasting": "ARIMA and other models look for patterns in past prices to guess the next few days.",
-    "Machine Learning": "A random forest: hundreds of small yes/no trees vote on tomorrow's direction.",
-    "Credit Risk": "Credit scoring on the German Credit data: the chance a borrower defaults, and what a bad loan costs.",
-    "Portfolio": "Sharpe ratio = return for each unit of risk. The frontier holds the best mixes.",
-    "Algo Trading": "A fixed rule buys and sells for you. Backtesting tries it on past prices.",
+    "Risk Forecast": "How much a share may swing, and what a bad day could cost you.",
+    "Shocks (VAR)": "See how a fall in one bank spreads to the others.",
+    "ARDL": "What explains a bank's move today: its own past, or the other banks.",
+    "Forecasting": "Nine models estimate the next few days from past prices.",
+    "Machine Learning": "Three models estimate whether the share will rise or fall.",
+    "Credit Risk": "The lender's side: score a borrower and see what a bad loan costs.",
+    "Portfolio": "Find the mix with the best return for its risk.",
+    "Algo Trading": "Test a buy-and-sell rule on past prices.",
 }
 
 
@@ -128,13 +128,11 @@ def show():
             steps[section] = []
         steps[section].append({"t": title, "p": path, "x": text, "m": PLAIN.get(title, "")})
     blurbs = {
-        "1 · Meet the banks": ("Meet the banks.", "Screen every listed bank with 26 ready screens or your own, compare any of them side by side, "
-                               "then see how risky each one is today."),
-        "2 · How they move together": ("See how they move together.", "When one bank falls, who else gets hit? Shock maps, lead-and-lag tests and long-run links."),
-        "3 · Look ahead": ("Look ahead.", "Nine time-series models and three machine-learning models try to call what comes next, tested on days they never saw. Then score a borrower's credit risk."),
-        "4 · Put your money to work": ("Put your money to work.", "Enter your money and how many banks, from 2 to 20, "
-                                       "and get a buy list. Then build portfolios, test trading rules and plan a SIP."),
-        "5 · Decide": ("Make the call.", "Three questions turn everything into your own mix and a report to download."),
+        "1 · Meet the banks": ("How good is this bank?", "Check its health, its share price and its risks, and see how it compares with the others."),
+        "2 · How they move together": ("Which banks move together?", "When one bank falls, see which others react, and by how much."),
+        "3 · Look ahead": ("What could happen next?", "Models estimate where prices may go. Each one shows how often it was right before."),
+        "4 · Put your money to work": ("How can I allocate my money?", "Enter an amount and get a buy list. Then compare mixes, trading rules and monthly investing."),
+        "5 · Decide": ("What is my decision?", "Answer three questions. Get your own mix and a report to download."),
     }
     story = [{"n": f"0{i + 1}", "k": f"Step {i + 1}", "t": blurbs[s][0], "d": blurbs[s][1], "pages": steps[s]}
              for i, s in enumerate(order)]
@@ -150,7 +148,7 @@ def show():
     # While the visitor reads this page, fit the slow models for their banks in the background
     if not st.session_state.get("offline"):
         import slow
-        slow.warm(raw, ui.chosen(), st.session_state.get("years", 5), ui.index_returns())
+        slow.warm(ui.finished(raw), ui.chosen(), st.session_state.get("years", 5), ui.index_returns(done=True))
     go = st.session_state.pop("_go", None)
     if go:
         st.switch_page(go)
@@ -188,7 +186,7 @@ KEYWORDS = {
     "views/planner.py": "invest buy list money shares plan",
     "views/portfolio.py": "markowitz sharpe frontier mix weights optimise optimize diversify",
     "views/algo.py": "trading rule backtest strategy signals",
-    "views/calculator.py": "sip lump sum monthly compound",
+    "views/calculator.py": "sip lump sum monthly compound one time investment",
     "views/verdict.py": "decide report pdf recommendation mix final",
     "views/story.py": "yes bank history crisis rana kapoor moratorium at-1 bonds rescue",
     "views/methods.py": "methods sources formulas data how calculated",
@@ -202,8 +200,9 @@ def search_index():
         return _INDEX
     root = pathlib.Path(__file__).resolve().parent.parent
     pages, where = [], {}
-    for section, path, title, _, text in ui.STORY[1:]:
-        pages.append({"t": title, "p": path, "x": text, "s": f"Step {section[0]}", "k": KEYWORDS.get(path, "")})
+    for section, path, title, _, text in [*ui.STORY[1:], ui.BANKERS]:
+        tag = section if section == ui.BANKERS[0] else f"Step {section[0]}"
+        pages.append({"t": title, "p": path, "x": text, "s": tag, "k": KEYWORDS.get(path, "")})
         try:
             source = (root / path).read_text(encoding="utf-8")
         except OSError:
@@ -216,16 +215,19 @@ def search_index():
         {"t": "All methods", "p": "views/methods.py", "x": "Every model and data source in one table.",
          "s": "Reference", "k": KEYWORDS["views/methods.py"]},
     ]
+    where.setdefault("beta", ("views/compare.py", "Compare Banks"))
     terms = []
     for key, (title, text, *_) in ui.TERMS.items():
         path, page = where.get(key, ("views/methods.py", "All methods"))
+        title = re.sub(r"^(an?|the|in the) ", "", title)
+        title = title[0].upper() + title[1:]
         terms.append({"t": title, "x": text, "p": path, "w": page})
     _INDEX = {"pages": pages, "terms": terms}
     return _INDEX
 
 
 _INDEX = None
-PAGE_PATHS = {path for _, path, *_ in ui.STORY} | {"views/story.py", "views/methods.py", "views/bank.py"}
+PAGE_PATHS = {path for _, path, *_ in ui.STORY} | {"views/story.py", "views/methods.py", "views/bank.py", ui.BANKERS[1]}
 
 
 def share_text(banks):

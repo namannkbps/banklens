@@ -21,6 +21,7 @@ SHORT = {"2 · How they move together": "2 · Move together", "4 · Put your mon
 sections = {}
 for section, path, title, icon, _ in ui.STORY:
     sections.setdefault(SHORT.get(section, section), []).append(st.Page(path, title=title, icon=icon, default=path == ui.STORY[0][1]))
+sections[ui.BANKERS[0]] = [st.Page(ui.BANKERS[1], title=ui.BANKERS[2], icon=ui.BANKERS[3])]
 sections[""].append(st.Page("views/bank.py", title="Bank profile", icon=":material/search:", visibility="hidden"))
 sections[""].append(st.Page("views/methods.py", title="Methods", icon=":material/menu_book:", visibility="hidden"))
 sections[""].append(st.Page("views/story.py", title="YES Bank story", icon=":material/auto_stories:", visibility="hidden"))
@@ -149,5 +150,9 @@ st.session_state["_page"] = page.title
 ui.present(st.session_state.get("present"))
 if page.title != ui.STORY[0][2]:  # the home page has its own search
     landing.top_search()
+# On the lighter pages, get the slow models of the pages ahead ready in the background (the home page does the same)
+if page.title in ("Bank Screener", "Compare Banks", "Bank profile") and not st.session_state.get("offline"):
+    import slow
+    slow.warm(ui.finished(raw), ui.chosen(), st.session_state["years"], ui.index_returns(done=True))
 st.session_state.pop("page_colours", None)  # set again by pages that show only a few banks
 page.run()

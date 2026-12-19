@@ -10,8 +10,8 @@ close, _, _ = ui.prices()
 years, rf = ui.settings()
 
 ui.title("Forecasting")
-st.write("Nine classic time-series models try to predict a bank's share price. To keep it fair, each model first "
-         "forecasts days it hasn't seen, and we score how close it got.")
+st.write("Nine models estimate where the share price could go. Each one is first tested on recent days it never saw, so you "
+         "can see how far to trust it.")
 
 a, b, c = st.columns(3)
 bank = a.selectbox("Bank", list(close))
@@ -45,7 +45,7 @@ with st.container(border=True, key="honest"):
                 f"{horizon} days hidden from the models")
     sharp = max(right, key=right.get) if right else None
     k1, k2, k3 = st.columns(3)
-    k1.metric("Closest model", winner, f"off by {ui.pct(table.loc[winner, 'Average error (%)'])} a day", delta_color="off")
+    k1.metric("Closest model is off by", ui.pct(table.loc[winner, "Average error (%)"]), f"{winner}: average miss", delta_color="off")
     if sharp:
         k2.metric("Best at direction", ui.pct(right[sharp], 0), f"{sharp}: up or down called right", delta_color="off")
     k3.metric("A coin flip", "50%", "what pure guessing gets", delta_color="off")
@@ -73,7 +73,21 @@ ui.show(ui.style(fig, 450, y="Price (₹)"))
 st.caption("Solid lines in the shaded area are forecasts of days the model never saw. Dotted lines are the forecasts "
            "for the days ahead.")
 
-st.subheader("The scoreboard")
+with st.expander("What does each model do?", icon=":material/help:"):
+    st.markdown(f"""
+| Model | In simple words | Good for |
+|---|---|---|
+| **Last price** | Tomorrow will be the same as today | The benchmark every model has to beat |
+| **Moving average, weighted moving average** | The average of the last {window} prices. The weighted one counts recent days more | Smoothing out daily noise |
+| **Exponential smoothing** (single, double, triple) | An average that slowly forgets old prices. Double adds a trend, triple adds a weekly pattern | Prices with a steady direction |
+| **AR and MA** | Use recent daily returns (AR) or recent forecast mistakes (MA) | Short-lived patterns |
+| **ARMA** | Uses both of these together | Estimating the next few daily returns |
+| **ARIMA** | Works on the price itself, by first looking at how much it changes each day | Prices that drift up or down over time |
+
+**How to interpret this:** look at the average error first. If a model can't beat "Last price", its forecast adds little.
+""")
+
+st.subheader("Which model was most accurate?")
 shown = table.copy()
 shown["Average error (%)"] *= 100
 shown["Change from today"] *= 100
@@ -85,7 +99,7 @@ st.dataframe(shown, width="stretch", column_config={
     "Direction right": st.column_config.NumberColumn(
         format="%.0f%%", help="Share of hidden test days where the model got the direction from the test's first day right. A coin flip gets about 50%.")})
 ui.download(shown.round(3), "forecasts")
-st.subheader("Is the price random?")
+st.subheader("Can past prices predict this share?")
 ui.explain("random")
 with st.container(border=True):
     walk = random["price_p"] > 0.05

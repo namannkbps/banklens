@@ -116,10 +116,10 @@ with fit:
 with checks:
     st.markdown("**Do these banks move together in the long run?**")
     if bounds["stat"] > bounds["upper"]:
-        answer = (f"**Yes, this test finds a long-run link** between {target} and the others. The Shocks (VAR) page runs "
+        answer = (f"**Yes, this test finds a long-term relationship** between {target} and the others. The Shocks (VAR) page runs "
                   "a second test. Treat the link as weak unless both agree.")
     elif bounds["stat"] < bounds["lower"]:
-        answer = f"**No long-run link found.** {target}'s price can drift away from the others."
+        answer = f"**No long-term relationship found.** {target}'s price can drift away from the others."
     else:
         answer = "**Unclear.** The result falls between the two limits, so the test can't decide."
     st.write(answer)
@@ -135,14 +135,14 @@ with checks:
             ("Long run", f"Settled change in {target}'s price (%) for a lasting 1% change in that bank's price."))})
     pull = bounds["speed"]
     if bounds["stat"] <= bounds["upper"]:
-        st.caption("The test above found no firm long-run link, so treat the long-run column as rough. The short-run "
+        st.caption("The test above found no firm long-term relationship, so treat the long-term column as rough. The short-run "
                    "column still holds.")
     elif pull < 0:
         half = np.log(0.5) / np.log(1 + pull)
-        st.write(f"**Speed back to the long-run path:** {target} closes about **{-pull * 100:.1f}%** of any gap each "
+        st.write(f"**Speed back to the long-term path:** {target} closes about **{-pull * 100:.1f}%** of any gap each "
                  f"day, so half a gap is gone in about **{half:.0f} trading days**.")
     else:
-        st.write(f"**Speed back to the long-run path:** none. {target} does not get pulled back, so the long-run "
+        st.write(f"**Speed back to the long-term path:** none. {target} does not get pulled back, so the long-run "
                  "numbers above are not reliable.")
     ok_adf = bool((adf["Return p-value"] < 0.05).all())
     ok_left = res["leftover_p"] > 0.05
@@ -162,7 +162,7 @@ with st.expander("How this works"):
   treat results close to 0.05 with caution.
 - Same-day effects show that banks **move together**. They don't prove that one causes the other, and they can't
   be used to predict.
-- The **bounds test** uses prices instead of returns, to look for a long-run link.
+- The **bounds test** uses prices instead of returns, to look for a long-term relationship.
 """)
 
 ui.next_step("views/ardl.py")

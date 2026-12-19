@@ -83,26 +83,26 @@ export default function (component) {
     const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
     return `<section class="block how" id="ft-how"><div class="wrap">
     <div class="head" data-reveal><div><div class="kick">Start here</div><h2>What BankLens <span class="it">does.</span></h2></div>
-      <p>BankLens helps you study the shares of India's listed banks before you invest: find the strong ones, see how risky they are, and test a plan with your own money. Three moves get you there.</p></div>
+      <p>Find strong banks, understand the risks and test your plan before you invest.</p></div>
     <div class="howsteps" data-reveal>
-      ${move("01", "Pick your banks", `Search any bank by name, or ${isTouch ? "tap" : "click"} dots on the bank map. Pick 2 to ${MOST} to compare, or open one bank for its full profile.`,
+      ${move("01", "Pick your banks", `Search by name, or ${isTouch ? "tap" : "click"} dots on the bank map. Choose 2 to ${MOST}.`,
         `<a class="howgo" href="#ft-universe">Pick banks ${ICON.arrow}</a>`)}
-      ${move("02", "Follow the five steps", "Meet the banks, see how they move together, look ahead, invest, then decide. Every page sits in the <b>Menu</b> on the left, in that order.",
+      ${move("02", "Follow the five steps", "Each step answers one question. Find them all in the <b>Menu</b> on the left.",
         `<a class="howgo" data-menu="0">Open the Menu ${ICON.arrow}</a>`)}
-      ${move("03", "Make your call", "The last step turns everything into your own mix of banks and a report you can download.",
+      ${move("03", "Make your call", "Get your own mix of banks and a report to download.",
         `<a class="howgo" data-go="${esc(verdict)}">See the Final Verdict ${ICON.arrow}</a>`)}
     </div>
     <div class="isnt" data-reveal>
       <div class="isbox yes"><h6>${tick}What it is</h6><ul>
-        <li>A free study tool for all ${D.banks.length} NSE-listed Indian banks</li>
-        <li>Share prices from Yahoo Finance and the risk-free rate from the RBI, refreshed through the day</li>
-        <li>Real methods (GARCH, VAR, ARIMA, random forests, the Sharpe ratio), each explained in plain words. <a class="inl" data-go="${esc(D.methods)}">See all the methods</a></li>
-        <li>A student project: MBA Financial Analytics, NMIMS Bangalore</li></ul></div>
+        <li><b>A free study tool</b> for all ${D.banks.length} listed Indian banks.</li>
+        <li><b>Live data.</b> Prices from Yahoo Finance, refreshed about every 10 minutes. Interest rates from the RBI.</li>
+        <li><b>Real analysis, simple words.</b> Tap any ? to learn a term. <a class="inl" data-go="${esc(D.methods)}">See all methods</a></li>
+        <li><b>A student project</b> by Group 6, NMIMS Bangalore.</li></ul></div>
       <div class="isbox no"><h6>${ICON.x}What it is not</h6><ul>
-        <li>Not investment advice. Past returns and model forecasts can be wrong</li>
-        <li>Not a broker: you cannot buy or sell shares here</li>
-        <li>Not tick-by-tick trading data: prices refresh about once an hour</li>
-        <li>No sign-up, and nothing you pick is kept after you leave</li></ul></div>
+        <li><b>Not investment advice.</b> We provide data and insights to help you decide. The final decision is yours.</li>
+        <li><b>Not a promise.</b> Historical returns do not guarantee future performance.</li>
+        <li><b>Not a guarantee.</b> Our models provide estimates, not guaranteed outcomes.</li>
+        <li><b>Not a broker.</b> You cannot buy or sell shares here.</li></ul></div>
     </div>
   </div></section>`;
   }
@@ -126,7 +126,7 @@ export default function (component) {
     return `<section class="block movers" id="ft-movers"><div class="wrap">
     <div class="head" data-reveal><div><div class="kick">Last trading day · ${esc(D.day || D.asof)}</div>
       <h2>${esc(best.n)} <span class="it">${best.c > 0 ? "led the day." : "held up best."}</span></h2></div>
-      <p>How all ${live.length} listed banks closed on the last day the NSE was open, against ${esc(D.prev || "the day before")}. On a weekend or a market holiday, this shows the last day that traded. ${isTouch ? "Tap" : "Click"} any bank for its full profile.</p></div>
+      <p>How all ${live.length} listed banks closed on the last day the NSE was open, against ${esc(D.prev || "the day before")}. ${isTouch ? "Tap" : "Click"} any bank for its full profile.</p></div>
     ${D.fresh ? `<div class="fresh" data-reveal>${ICON.x.replace('width="14" height="14"', 'width="0" height="0"')}<span class="fi">i</span>${esc(D.fresh)}</div>` : ""}
     <div class="mv" data-reveal>
       <a class="mvbest" ${go(best)}>
@@ -172,15 +172,20 @@ export default function (component) {
     const initials = (n) => n.split(" ").filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
     const isMail = (v) => /@/.test(v || "");
     const link = (href, icon, label, ext) => `<a class="tlink" href="${esc(href)}" ${ext ? 'target="_blank" rel="noopener"' : ""} aria-label="${esc(label)}" title="${esc(label)}">${icon}</a>`;
+    // The address itself is on the card, so it can be read and copied even where no mail app is set up.
+    // On a computer it opens a new Gmail message; on a phone, the mail app.
+    const mailRow = (addr, icon, label) => !isMail(addr) ? "" : `<div class="tmail"><a href="${isTouch ? "mailto:" + esc(addr)
+      : "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(addr)}" target="${isTouch ? "_top" : "_blank"}" rel="noopener" title="${esc(label)}">${icon}<span>${esc(addr)}</span></a>
+      <button type="button" data-copy="${esc(addr)}" aria-label="Copy ${esc(addr)}">Copy</button></div>`;
     const card = (m) => {
       const links = [
         m.linkedin ? link(m.linkedin.startsWith("http") ? m.linkedin : "https://" + m.linkedin, ICON.linkedin, `${m.name} on LinkedIn`, true) : "",
-        m.email ? link("mailto:" + m.email, ICON.mail, `Email ${m.name}`) : "",
-        isMail(m.college) ? link("mailto:" + m.college, ICON.cap, `${m.name}'s college email`) : "",
       ].join("");
+      const mails = [mailRow(m.email, ICON.mail, `Email ${m.name}`),
+        isMail(m.college) ? mailRow(m.college, ICON.cap, `Email ${m.name} at college`) : ""].join("");
       const id = m.college && !isMail(m.college) ? `<span class="tid">${esc(m.college)}</span>` : "";
       return `<div class="tcard"><span class="tav">${esc(initials(m.name))}</span>
-        <div class="tinfo"><b>${esc(m.name)}</b>${id}${links ? `<div class="tlinks">${links}</div>` : ""}</div></div>`;
+        <div class="tinfo"><b>${esc(m.name)}</b>${id}</div>${links ? `<div class="tlinks">${links}</div>` : ""}${mails ? `<div class="tmails">${mails}</div>` : ""}</div>`;
     };
     return `<section class="team" id="ft-team"><div class="wrap">
       <div class="thead" data-reveal><div class="kick">Made by</div><p>${esc(T.course || "")}</p></div>
@@ -278,7 +283,7 @@ export default function (component) {
           <span><b class="cnt" data-to="${D.banks.length}">0</b> listed banks · prices to ${esc(D.asof)}</span></div>
       </div>
       <div class="side fade" style="transition-delay:.7s">
-        <p>Search any listed Indian bank for a full profile, or pick a few to compare, stress-test, forecast and build into a portfolio. Live from Yahoo Finance and the RBI.</p>
+        <p>Compare India's listed banks, see their risks and plan your investment. All in one place, in simple words.</p>
         <div class="bsearch hero-s" role="search">${ICON.search}<input placeholder="Search a bank, a page or a term, like HDFC or Sharpe" aria-label="Search banks, pages and terms" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
         <div class="btns"><a class="cta mag" href="#ft-universe">Compare banks <span class="dot">${ICON.arrow}</span></a>
           <a class="ghost" href="#ft-how">How it works</a>
@@ -299,7 +304,7 @@ export default function (component) {
   <section class="block" id="ft-universe"><div class="wrap">
     <div class="head" data-reveal><div><div class="kick">The bank universe</div>
       <h2>Every listed bank, <span class="it">one</span> map.</h2></div>
-      <p>Each dot is a bank, placed by how much it returned and how much it swung. ${isTouch ? "Tap" : "Click"} dots to pick up to ${MOST}, or search above. The dashboard and the race below follow what you pick.</p></div>
+      <p>Each dot is a bank. Higher means better returns, further right means more risk. ${isTouch ? "Tap" : "Click"} dots to pick up to ${MOST}.</p></div>
     <div class="uni" data-reveal>
       <div class="panel">
         <div class="controls">
@@ -345,7 +350,7 @@ export default function (component) {
 
   <section class="block" id="ft-journey"><div class="wrap">
     <div class="head" data-reveal><div><div class="kick">The five steps</div><h2>Five questions. <span class="it">One</span> decision.</h2></div>
-      <p>The pages follow the questions an investor would ask, in order. Open a step to see its pages in the Menu on the left. Each step works on the banks you pick.</p></div>
+      <p>The questions every investor asks, in order. Each step uses the banks you pick.</p></div>
     <div class="steps">${steps.map((s, i) => `
       <div class="step">
         <div class="vis" data-vis="${i}" data-reveal><span class="num">${s.n}</span><div class="orb"></div><div class="in"></div></div>
@@ -357,7 +362,7 @@ export default function (component) {
 
   <section class="block" id="ft-grow"><div class="wrap">
     <div class="head" data-reveal><div><div class="kick">Grow</div><h2>What would your money <span class="it">have become?</span></h2></div>
-      <p>Drag the amount and pick a period. The banks on show race a risk-free government T-bill at ${pct(D.rf, 2)} a year (live from RBI).</p></div>
+      <p>Drag the amount and pick a period. See how the banks did against a safe deposit at ${pct(D.rf, 2)} a year.</p></div>
     <div class="grow" data-reveal>
       <div class="panel amt"><div class="lbl" style="color:var(--soft)">If you had invested</div>
         <div class="val"><span class="gv">₹10,000</span></div>
@@ -375,7 +380,7 @@ export default function (component) {
 
   <section class="block" id="ft-play"><div class="wrap">
     <div class="head" data-reveal><div><div class="kick">Play</div><h2>Learn the banks <span class="it">by playing.</span></h2></div>
-      <p>Two quick games on real prices. Guess which bank drew a chart, or put two banks in the ring for five rounds.</p></div>
+      <p>Two quick games on real prices.</p></div>
     <div class="play" data-reveal>
       <div class="panel guess"><div class="gtop"><b>Guess the bank</b><span class="gscore">0 of 0 right</span></div>
         <p class="gq">A year of one bank's share price, with the name hidden. Which bank is it?</p>
@@ -391,7 +396,7 @@ export default function (component) {
 
   <section class="final"><div class="glow"></div><div class="wrap">
     <h2 data-reveal>Make your <span class="it">call.</span></h2>
-    <p data-reveal>${D.pages.length - 1} steps, from screening every bank to your own buy list. Any bank you choose, all of it live.</p>
+    <p data-reveal>Start with any bank. End with your own plan.</p>
     <a class="cta mag" data-go="${esc(steps[0].pages[0].p)}" data-reveal>Start the journey <span class="dot">${ICON.arrow}</span></a>
   </div>
   ${teamBlock()}
@@ -438,6 +443,17 @@ export default function (component) {
   on(root, "click", (e) => {
     const a = e.target.closest("a, button, [data-pick]");
     if (!a || !root.contains(a)) return;
+    if (a.dataset.copy) {
+      const text = a.dataset.copy, done = () => { a.textContent = "Copied"; toast(`Copied ${text}`); setTimeout(() => { a.textContent = "Copy"; }, 2200); };
+      const old = () => {  // browsers that block the clipboard inside a frame
+        const t = document.createElement("textarea"); t.value = text; t.style.cssText = "position:fixed;opacity:0";
+        document.body.appendChild(t); t.select(); let ok = false;
+        try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+        t.remove(); ok ? done() : toast(text);
+      };
+      navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text).then(done, old) : old();
+      return;
+    }
     const href = a.getAttribute("href");
     if (href && href.startsWith("#ft-")) {
       e.preventDefault();

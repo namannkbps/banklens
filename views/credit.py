@@ -7,8 +7,9 @@ import credit
 import ui
 
 ui.title("Credit Risk", tag="German Credit", source="Borrowers from the [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/144/statlog+german+credit+data)")
-st.write("Would a bank lend to this person? Three models learn from past borrowers who repaid or defaulted, then judge "
-         "borrowers they have never seen.")
+st.write("Three models learn from past borrowers who repaid or defaulted, then judge new ones. This page is for the lender's "
+         "side of banking.")
+st.caption("Studying a bank as an investor? Its bad loans (NPA) and capital strength are on its Bank profile and on Compare Banks.")
 # ---------------------------------------------------------------- the data
 a, b = st.columns([3, 2], vertical_alignment="bottom")
 source = a.segmented_control("Data", ["Public UCI copy", "Upload your class file"], default="Public UCI copy",
@@ -108,8 +109,8 @@ for col, name in zip(ui.grid(3, 3, 1), credit.MODELS):
 ui.explain("auc", read=f"Here {ui.pct(out['bad_share'], 0)} of borrowers defaulted, so approving everyone is "
                        f"{ui.pct(1 - out['bad_share'], 0)} 'right' and still costly. Best AUC: {best}.")
 
-cut, matter, score, rules, fair, raw = st.tabs(["Set the cut-off", "What matters?", "Score an applicant",
-                                                "The tree's rules", "Fairness check", "The data"])
+cut, matter, score, rules, fair, raw = st.tabs(["Set the approval limit", "What influences the decision?", "Score an applicant",
+                                                "How the model decides", "Fairness check", "The data"])
 
 # ---------------------------------------------------------------- cut-off and cost
 with cut:
