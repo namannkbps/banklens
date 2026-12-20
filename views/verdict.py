@@ -118,11 +118,11 @@ for k in percent:
     printed[k] = printed[k].map("{:.1f}%".format)
 for k in sharpes:
     printed[k] = printed[k].map("{:.2f}".format)
-report = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>BankLens report</title><style>
+report = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>AXIOM report</title><style>
 body{{font-family:system-ui,'Segoe UI',sans-serif;color:#191919;max-width:860px;margin:40px auto;padding:0 20px;line-height:1.5}}
 h1{{color:#0f2547;margin-bottom:0}}h2{{color:#1d4a8f;margin-top:32px}}table{{border-collapse:collapse;width:100%;font-size:14px}}
 td,th{{border-bottom:1px solid #ddd;padding:8px;text-align:left}}small{{color:#666}}</style></head><body>
-<h1>BankLens report</h1><p>Prices up to {close.index[-1]:%d %B %Y}</p>
+<h1>AXIOM report</h1><p>Prices up to {close.index[-1]:%d %B %Y}</p>
 <h2>Your mix: {kind} investor</h2><table><tr><th>Bank</th><th>Share of money</th></tr>{mix_rows}</table>
 <p>Over the past 5 years this mix had an average yearly return of {ui.pct(ret)} and yearly risk of {ui.pct(risk)} (Sharpe ratio {sharpe:.2f}).</p>
 <p>Your answers: {"; ".join(answers.values())}.</p>
@@ -177,7 +177,7 @@ def pdf_report():
 
     pdf.set_font("Helvetica", "B", 22)
     pdf.set_text_color(*navy)
-    pdf.cell(0, 12, "BankLens report", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, "AXIOM report", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 10)
     pdf.set_text_color(*grey)
     pdf.cell(0, 6, plain(f"Prices up to {close.index[-1]:%d %B %Y} - Smarter calls on Indian bank stocks"),
@@ -218,9 +218,9 @@ def pdf_report():
 
 table_data = table
 one, two = st.columns(2)
-one.download_button("Download my report (PDF)", pdf_report(), "BankLens_report.pdf", "application/pdf", type="primary",
+one.download_button("Download my report (PDF)", pdf_report(), "AXIOM_report.pdf", "application/pdf", type="primary",
                     icon=":material/picture_as_pdf:", width="stretch")
-two.download_button("Download as a web page", report, "BankLens_report.html", "text/html",
+two.download_button("Download as a web page", report, "AXIOM_report.html", "text/html",
                     icon=":material/description:", width="stretch")
 st.caption("The PDF is ready to attach or print. The web page opens in any browser.")
 

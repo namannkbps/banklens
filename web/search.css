@@ -1,4 +1,4 @@
-/* BankLens top-bar search. Hidden on the home page, which has its own search. */
+/* AXIOM top-bar search. Hidden on the home page, which has its own search. */
 #ft-topsearch {position: fixed; top: 12px; right: 120px; z-index: 1000002; height: 36px; display: flex; align-items: center;
   font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif; color: #eef0ff; --w: 260px}
 body:has(.ft) #ft-topsearch {display: none}

@@ -1,4 +1,4 @@
-"""BankLens calculations. No website code here, so each part can be checked on its own."""
+"""AXIOM calculations. No website code here, so each part can be checked on its own."""
 from pathlib import Path
 
 import numpy as np

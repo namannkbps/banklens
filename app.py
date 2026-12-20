@@ -1,4 +1,4 @@
-"""BankLens: smarter calls on Indian bank stocks. Run with: streamlit run app.py"""
+"""AXIOM: smarter calls on Indian bank stocks. Run with: streamlit run app.py"""
 from pathlib import Path
 
 import streamlit as st

@@ -46,7 +46,7 @@ def parse(page):
 def download():
     import requests
 
-    page = requests.get(URL, headers={"User-Agent": "Mozilla/5.0 (BankLens student project)"}, timeout=15).text
+    page = requests.get(URL, headers={"User-Agent": "Mozilla/5.0 (AXIOM student project)"}, timeout=15).text
     found = parse(page)
     try:  # keep a copy for offline use; fine if the folder is read-only
         SAVED.write_text(json.dumps(found, indent=1))

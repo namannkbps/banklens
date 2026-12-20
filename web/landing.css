@@ -1,4 +1,4 @@
-/* BankLens landing page. Everything is scoped under .ft so it does not touch the analysis pages. */
+/* AXIOM landing page. Everything is scoped under .ft so it does not touch the analysis pages. */
 
 /* ---------- take over the whole screen while the landing page is shown ---------- */
 body:has(.ft) [data-testid="stHeader"],
@@ -405,12 +405,17 @@ body:has(.ft) [data-testid="stElementContainer"]:has(.ft) {animation: none !impo
 .ft.phone.framed {max-width: 430px; margin: 24px auto; border-radius: 44px; border: 10px solid #1b1f3d;
   box-shadow: 0 0 0 2px #2d3366, 0 40px 120px rgba(0,0,0,.7); overflow: clip}
 .ft.phone .wrap {width: calc(100% - 36px)}
-.ft.phone .nav {top: 0; padding: 12px 0; background: linear-gradient(180deg, rgba(7,10,31,.92), rgba(7,10,31,0))}
+.ft.phone .nav {top: 0; padding: 12px 0; border-bottom: 1px solid transparent;
+  transition: background .25s, border-color .25s}
+/* Once the page moves, the bar turns solid so nothing shows through behind the name */
+.ft.phone.scrolled .nav {background: rgba(7,10,31,.96); border-bottom-color: var(--line);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px)}
+.ft.phone section {scroll-margin-top: 60px}
 .ft.phone.framed .nav, .ft.phone.framed .tabbar, .ft.phone.framed .fab, .ft.phone.framed .progress {
   left: calc(50% - 205px); right: auto; width: 410px}
 .ft .pill .links {display: contents}
 .ft.phone .pill .links, .ft.phone .pill > .cta {display: none}
-.ft.phone .pill {padding: 4px}
+.ft.phone .pill {display: none}
 .ft.phone .hero {min-height: 92vh; padding-bottom: 120px}
 .ft.phone .hero .wrap {grid-template-columns: 1fr; gap: 22px}
 .ft.phone .hero h1 {font-size: 3.05rem}
@@ -485,6 +490,12 @@ body:has(.ft) [data-testid="stElementContainer"]:has(.ft) {animation: none !impo
 .ft.phone .fab.on {transform: none}
 .ft.phone.framed .fab {left: auto; right: calc(50% - 195px); width: auto; bottom: 126px}
 .ft.phone .toast {bottom: 100px}
+/* Streamlit's own badge sits in the bottom-right corner of the hosted app, so the bar goes above it */
+.ft.phone.hosted .tabbar {bottom: 56px}
+.ft.phone.hosted .fab {bottom: 140px; transform: translateY(230px)}
+.ft.phone.hosted .fab.on {transform: none}
+.ft.phone.hosted .toast {bottom: 144px}
+.ft.phone.hosted .foot {padding-bottom: 154px}
 
 @media (prefers-reduced-motion: reduce) {
   .ft *, .ft *::before, .ft *::after {animation: none !important; transition: none !important}
@@ -631,7 +642,9 @@ body:has(.ft) [data-testid="stElementContainer"]:has(.ft) {animation: none !impo
 .ft .smlink b, .ft .smhome b {display: block; font-weight: 600; font-size: .93rem}
 .ft .smlink span, .ft .smhome span {display: block; font-size: .76rem; line-height: 1.35; color: var(--mute); margin-top: 1px}
 .ft .smhome {margin-top: 6px}
-.ft.phone .sidetab {padding: 10px 5px 9px 4px; gap: 7px; border-radius: 0 10px 10px 0}
+/* slim enough to stay off the cards; the tap area reaches further than what is drawn */
+.ft.phone .sidetab {padding: 10px 1px 9px 1px; gap: 7px; border-radius: 0 9px 9px 0}
+.ft.phone .sidetab::after {content: ""; position: absolute; inset: -6px -10px -6px 0}
 .ft.phone .sidetab .bars i {width: 12px} .ft.phone .sidetab .bars i:nth-child(2) {width: 8px}
 .ft.phone .sidetab .lbl {font-size: .6rem; letter-spacing: .16em}
 .ft.searching .sidetab {display: none}

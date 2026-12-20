@@ -1,4 +1,4 @@
-// BankLens landing page: a WebGL hero, scroll storytelling and live bank data from Python.
+// AXIOM landing page: a WebGL hero, scroll storytelling and live bank data from Python.
 export default function (component) {
   const { data, parentElement, setTriggerValue } = component;
   if (window.__ftCleanup) { try { window.__ftCleanup(); } catch (e) { /* already gone */ } }
@@ -82,7 +82,7 @@ export default function (component) {
     const move = (n, title, text, button) => `<div class="howcard"><span class="hown">${n}</span><h3>${title}</h3><p>${text}</p>${button}</div>`;
     const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
     return `<section class="block how" id="ft-how"><div class="wrap">
-    <div class="head" data-reveal><div><div class="kick">Start here</div><h2>What BankLens <span class="it">does.</span></h2></div>
+    <div class="head" data-reveal><div><div class="kick">Start here</div><h2>What AXIOM <span class="it">does.</span></h2></div>
       <p>Find strong banks, understand the risks and test your plan before you invest.</p></div>
     <div class="howsteps" data-reveal>
       ${move("01", "Pick your banks", `Search by name, or ${isTouch ? "tap" : "click"} dots on the bank map. Choose 2 to ${MOST}.`,
@@ -246,6 +246,7 @@ export default function (component) {
   if (isTouch) root.classList.add("touch");
   const phone = innerWidth < (D.phone_width || 760);  // the layout follows the screen, no switch needed
   if (phone) root.classList.add("phone");
+  if (/\.streamlit\.app$/.test(location.hostname)) root.classList.add("hosted");
   parentElement.querySelectorAll(":scope > .ft").forEach((el) => el.remove());  // keep Streamlit's <style>
   parentElement.appendChild(root);
   if (!document.getElementById("ft-fonts")) {
@@ -264,7 +265,7 @@ export default function (component) {
   root.innerHTML = `
   <div class="grain"></div><div class="progress"></div><div class="cur"></div><div class="cur-ring"></div>
   <header class="nav"><div class="wrap">
-    <a class="logo" href="#ft-top">${ICON.lens}<span>Bank<b>Lens</b></span></a>
+    <a class="logo" href="#ft-top">${ICON.lens}<span>AXI<b>OM</b></span></a>
     <nav class="pill">
       <span class="links">
         <a href="#ft-universe">Universe</a><a href="#ft-dash">Dashboard</a><a href="#ft-journey">Journey</a><a href="#ft-grow">Grow</a><a href="#ft-play">Play</a>
@@ -287,7 +288,7 @@ export default function (component) {
         <div class="bsearch hero-s" role="search">${ICON.search}<input placeholder="Search a bank, a page or a term, like HDFC or Sharpe" aria-label="Search banks, pages and terms" autocomplete="off" spellcheck="false"><kbd>/</kbd><button class="sclose" type="button">Cancel</button><div class="sugg" role="listbox"></div></div>
         <div class="btns"><a class="cta mag" href="#ft-universe">Compare banks <span class="dot">${ICON.arrow}</span></a>
           <a class="ghost" href="#ft-how">How it works</a>
-          <button class="ghost shr" type="button" aria-label="Share BankLens">${ICON.share}Share</button></div>
+          <button class="ghost shr" type="button" aria-label="Share AXIOM">${ICON.share}Share</button></div>
         <div class="cont-slot"></div>
         ${D.quick[D.group] ? `<button class="heroq" data-q="${esc(D.group)}" data-jump="#ft-universe">${ICON.spark}<span><b>${esc(D.group)}</b>${D.quick[D.group].map((b) => esc(b.replace(/ (Mahindra )?Bank$/, ""))).join(" · ")}</span>${ICON.arrow}</button>` : ""}
       </div>
@@ -331,12 +332,12 @@ export default function (component) {
       <h2>The market, <span class="it">at a glance.</span></h2></div>
       <p class="dash-note"></p></div></div>
     <div class="app">
-      <aside class="side"><div class="brand">${ICON.lens}Bank<b>Lens</b></div>
+      <aside class="side"><div class="brand">${ICON.lens}AXI<b>OM</b></div>
         <a class="on">${ICON.home}Overview</a>
         ${D.pages.slice(1, 8).map((p) => `<a data-go="${esc(p.p)}">${ICON[PAGE_ICON[p.t] || "chart"]}${esc(p.t)}${p.t === "Machine Learning" ? '<span class="new">New</span>' : ""}</a>`).join("")}
       </aside>
       <div class="main">
-        <div class="top"><div><div class="crumb">BankLens / Market overview</div><div class="title dash-who"></div></div>
+        <div class="top"><div><div class="crumb">AXIOM / Market overview</div><div class="title dash-who"></div></div>
           <div class="tabs" data-tabs="dash"><button data-v="1M">1M</button><button data-v="6M">6M</button><button data-v="1Y" class="on">1Y</button><button data-v="5Y">5Y</button></div></div>
         <div class="card"><div class="lbl">₹10,000 split equally is now</div>
           <div class="big"><span class="dv">₹0</span><small class="dc"></small></div>
@@ -401,7 +402,7 @@ export default function (component) {
   </div>
   ${teamBlock()}
   <footer class="foot"><div class="wrap">
-    <div><a class="logo" href="#ft-top" style="display:inline-flex">${ICON.lens}<span>Bank<b>Lens</b></span></a>
+    <div><a class="logo" href="#ft-top" style="display:inline-flex">${ICON.lens}<span>AXI<b>OM</b></span></a>
       <p>A Financial Analytics project by Group 6, NMIMS Bangalore. Prices live from Yahoo Finance, adjusted for dividends and splits. Risk-free rate live from the Reserve Bank of India. For learning, not investment advice. MIT licence.</p></div>
     <div><h5>The journey</h5>${D.pages.slice(1, 7).map((p) => `<a data-go="${esc(p.p)}">${esc(p.t)}</a>`).join("")}</div>
     <div><h5>&nbsp;</h5>${D.pages.slice(7).map((p) => `<a data-go="${esc(p.p)}">${esc(p.t)}</a>`).join("")}</div>
@@ -415,7 +416,7 @@ export default function (component) {
   <button class="sidetab" type="button" aria-label="Open the menu" aria-expanded="false"><span class="bars"><i></i><i></i><i></i></span><span class="lbl">Menu</span></button>
   <div class="sidescrim"></div>
   <aside class="sidemenu" aria-label="All pages" aria-hidden="true">
-    <div class="smhead"><span class="logo">${ICON.lens}<span>Bank<b>Lens</b></span></span>
+    <div class="smhead"><span class="logo">${ICON.lens}<span>AXI<b>OM</b></span></span>
       <button class="smclose" type="button" aria-label="Close the menu">${ICON.x}</button></div>
     <div class="smbody">
       <a class="smhome" href="#ft-top">${ICON.home}<div><b>Home</b><span>This page: every bank, live</span></div></a>
@@ -622,7 +623,7 @@ export default function (component) {
     if (!window.__blShare) return;
     const names = picks.slice(0, 3).join(", ") + (picks.length > 3 ? ` and ${picks.length - 3} more` : "");
     window.__blShare({ banks: picks.map((n) => byName[n] && byName[n].t).filter(Boolean),
-                       text: picks.length ? `${names} on BankLens` : "Indian bank shares, compared on BankLens" });
+                       text: picks.length ? `${names} on AXIOM` : "Indian bank shares, compared on AXIOM" });
   });
 
   function togglePick(name) {
@@ -1140,7 +1141,7 @@ export default function (component) {
   const onScroll = () => {
     const st = scroller.scrollTop, vh = scroller.clientHeight, max = scroller.scrollHeight - vh;
     progress.style.transform = `scaleX(${clamp(st / (max || 1))})`;
-    root.classList.toggle("scrolled", st > 40);
+    root.classList.toggle("scrolled", st > (phone ? 4 : 40));
     scrollK = clamp(st / vh);
     heroOn = st < vh * 1.1;
     planet.style.transform = `translate3d(0, ${st * 0.25}px, 0) rotate(${st * 0.02}deg)`;

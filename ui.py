@@ -14,7 +14,7 @@ import core
 import fundamentals
 import rates
 
-NAME = "BankLens"
+NAME = "AXIOM"
 TAGLINE = "Smarter calls on Indian bank stocks"
 
 # One colour per chosen bank, kept while it stays chosen. Checked for colour-blind readers.
@@ -486,11 +486,11 @@ body:has(.ft) .st-key-setup {display:none}
 .pf h3 {font-size:1.7rem; margin:8px 0 4px; padding:0; color:#fff; letter-spacing:-.035em}
 .pf p {color:#b9bde3; margin:0}
 @keyframes spin {to {transform:rotate(360deg)}}
-a[data-testid="stTopNavLink"]:has([label="BankLens"]) [data-testid="stIconMaterial"], a[data-testid="stSidebarNavLink"]:has([label="BankLens"]) [data-testid="stIconMaterial"] {font-size:0 !important; width:28px; min-width:28px; flex-shrink:0;
+a[data-testid="stTopNavLink"]:has([label="AXIOM"]) [data-testid="stIconMaterial"], a[data-testid="stSidebarNavLink"]:has([label="AXIOM"]) [data-testid="stIconMaterial"] {font-size:0 !important; width:28px; min-width:28px; flex-shrink:0;
   height:28px; background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cg transform='translate%2816 14.6%29'%3E%3Cg%3E%3CanimateTransform attributeName='transform' type='scale' values='1;1;1.4;1.4;1' keyTimes='0;.74;.8;.94;1' calcMode='spline' keySplines='.3 0 .2 1;.3 0 .2 1;.3 0 .2 1;.3 0 .2 1' dur='6s' repeatCount='indefinite'/%3E%3Cg transform='translate%28-16 -14.6%29' fill='%238b93ff'%3E%3Canimate attributeName='fill' values='%238b93ff;%238b93ff;%23d7ff3f;%23d7ff3f;%238b93ff' keyTimes='0;.74;.8;.94;1' dur='6s' repeatCount='indefinite'/%3E%3Cpath d='M11.5 13 16 10l4.5 3z'/%3E%3Crect x='12.2' y='13.6' width='1.8' height='4' rx='.4'/%3E%3Crect x='15.1' y='13.6' width='1.8' height='4' rx='.4'/%3E%3Crect x='18' y='13.6' width='1.8' height='4' rx='.4'/%3E%3Crect x='11.5' y='18' width='9' height='1.3' rx='.4'/%3E%3C/g%3E%3C/g%3E%3C/g%3E%3Cg%3E%3CanimateTransform attributeName='transform' type='translate' values='0 0;0 -5;0 5;5 0;-5 0;0 0;0 0' keyTimes='0;.14;.3;.46;.62;.74;1' calcMode='spline' keySplines='.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1' dur='6s' repeatCount='indefinite'/%3E%3Ccircle cx='16' cy='15' r='8' fill='%238b93ff' fill-opacity='.14' stroke='%23e9ebff' stroke-width='2.2'/%3E%3Cpath d='M21.8 20.8 25.4 24.4' stroke='%23d7ff3f' stroke-width='3.2' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
-a[data-testid="stTopNavLink"]:has([label="BankLens"]) p, a[data-testid="stSidebarNavLink"]:has([label="BankLens"]) p {font-size:1.15rem; font-weight:600; color:#fff; letter-spacing:-.02em}
-a[data-testid="stTopNavLink"]:has([label="BankLens"]) {margin-right:10px}
-a[data-testid="stTopNavLink"]:has([label="BankLens"]) span:has(> [data-testid="stIconMaterial"]), a[data-testid="stSidebarNavLink"]:has([label="BankLens"]) span:has(> [data-testid="stIconMaterial"]) {width:28px !important; min-width:28px; height:28px; flex-shrink:0}
+a[data-testid="stTopNavLink"]:has([label="AXIOM"]) p, a[data-testid="stSidebarNavLink"]:has([label="AXIOM"]) p {font-size:1.15rem; font-weight:600; color:#fff; letter-spacing:-.02em}
+a[data-testid="stTopNavLink"]:has([label="AXIOM"]) {margin-right:10px}
+a[data-testid="stTopNavLink"]:has([label="AXIOM"]) span:has(> [data-testid="stIconMaterial"]), a[data-testid="stSidebarNavLink"]:has([label="AXIOM"]) span:has(> [data-testid="stIconMaterial"]) {width:28px !important; min-width:28px; height:28px; flex-shrink:0}
 """
     if phone:
         css += """
@@ -987,7 +987,7 @@ def percent_columns(names, digits=1):
 
 
 def download(table, name, label="Download this table"):
-    st.download_button(label, table.to_csv().encode("utf-8-sig"), f"banklens_{name}.csv", "text/csv",
+    st.download_button(label, table.to_csv().encode("utf-8-sig"), f"axiom_{name}.csv", "text/csv",
                        icon=":material/download:", key=f"download_{name}")
 
 
@@ -1240,7 +1240,7 @@ SPLASH = """
 <svg viewBox="0 0 48 48" width="64" height="64" aria-hidden="true"><circle cx="21" cy="21" r="13" fill="none" stroke="#d7ff3f" stroke-width="3"/>
 <path d="M31 31 L41 41" stroke="#d7ff3f" stroke-width="4" stroke-linecap="round"/>
 <path class="bl-line" d="M13 25 L18 19 L22 23 L29 15" fill="none" stroke="#8b93ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-<b>BankLens</b><span>Fetching today's prices for 41 banks from Yahoo Finance and the RBI's rates...</span><i></i></div></div>
+<b>AXIOM</b><span>Fetching today's prices for 41 banks from Yahoo Finance and the RBI's rates...</span><i></i></div></div>
 <style>
 .bl-splash {position:fixed; inset:0; z-index:999990; display:grid; place-items:center; background:radial-gradient(circle at 50% 40%, #1a2050, #070a1f 70%)}
 .bl-in {display:flex; flex-direction:column; align-items:center; gap:10px; font-family:DM Sans, sans-serif; text-align:center; padding:0 24px}

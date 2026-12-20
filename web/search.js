@@ -1,4 +1,4 @@
-// BankLens top-bar search on every analysis page: find a bank (opens its profile), a page (opens it)
+// AXIOM top-bar search on every analysis page: find a bank (opens its profile), a page (opens it)
 // or a term such as "Sharpe" (shows what it means and opens the page that uses it).
 // It also keeps the visitor's place: the last step page they opened is remembered in their own browser,
 // so the home page can offer "Continue where you left off". Nothing is stored on a server.

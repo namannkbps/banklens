@@ -1,10 +1,10 @@
-# BankLens
+# AXIOM
 
 **Smarter calls on Indian bank stocks.** A Financial Analytics project by Group 6, NMIMS Bangalore, mentored by Dr. Neha Chhabra Roy.
 
 **Live app: https://banklens-india.streamlit.app**
 
-BankLens analyses every bank listed on the NSE, with live prices from Yahoo Finance: 41 banks, including private, government, small finance and payments banks. Pick any 2 to 20 of them by typing a name on Compare Banks, or use a quick pick such as "Government banks". Pages that draw one coloured line per bank show 6 at a time and let you choose which, because six colours is the most that stay easy to tell apart. The app starts with the four banks our group studied: YES Bank, Federal Bank, Kotak Mahindra Bank and IndusInd Bank.
+AXIOM analyses every bank listed on the NSE, with live prices from Yahoo Finance: 41 banks, including private, government, small finance and payments banks. Pick any 2 to 20 of them by typing a name on Compare Banks, or use a quick pick such as "Government banks". Pages that draw one coloured line per bank show 6 at a time and let you choose which, because six colours is the most that stay easy to tell apart. The app starts with the four banks our group studied: YES Bank, Federal Bank, Kotak Mahindra Bank and IndusInd Bank.
 
 The Welcome page is an interactive website, written in HTML, CSS and JavaScript in `web/` and fed with live numbers from Python:
 
@@ -93,7 +93,7 @@ The wording lives in `ui.TERMS` (and `ui.RULES` for the trading rules), so it is
 | Risk-free rate | RBI home page: 91-day T-bill cut-off yield by default (every 3 hours) | `data/rates_snapshot.json` |
 | German Credit borrowers | UCI Machine Learning Repository (daily) | `data/german_credit.csv` |
 
-The home page also shows the **last trading day**: the best-performing bank with its chart, the top 5 gainers and losers, how many banks rose or fell, and the most traded bank, the best over 5 days and the one closest to its 52-week high. A **Start here** section says what BankLens is and is not, and the three moves to use it. A **Menu** tab on the left edge is the one place that lists all five steps and their pages; each step on the home page opens the Menu at that step.
+The home page also shows the **last trading day**: the best-performing bank with its chart, the top 5 gainers and losers, how many banks rose or fell, and the most traded bank, the best over 5 days and the one closest to its 52-week high. A **Start here** section says what AXIOM is and is not, and the three moves to use it. A **Menu** tab on the left edge is the one place that lists all five steps and their pages; each step on the home page opens the Menu at that step.
 
 More on the home page and pages:
 

@@ -234,9 +234,9 @@ def share_text(banks):
     """The line that goes with a shared link, naming the banks in it."""
     short = [b for b in banks][:3]
     if not short:
-        return "Indian bank shares, compared on BankLens"
+        return "Indian bank shares, compared on AXIOM"
     more = f" and {len(banks) - 3} more" if len(banks) > 3 else ""
-    return ", ".join(short) + more + " on BankLens"
+    return ", ".join(short) + more + " on AXIOM"
 
 
 def top_search():

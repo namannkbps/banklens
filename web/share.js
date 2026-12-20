@@ -1,4 +1,4 @@
-// BankLens Share: on phones the phone's own share sheet; elsewhere a small panel to copy the link or send it
+// AXIOM Share: on phones the phone's own share sheet; elsewhere a small panel to copy the link or send it
 // by WhatsApp or email. The link is the page's own address with the visitor's banks in it (present mode left out).
 // Loaded with the top-bar search and the home page (see web/landing.py), and defined once per page.
 (() => {
@@ -42,9 +42,9 @@
 @media (max-width: 640px) {#bl-share {place-items:end center; padding-bottom:16px}}`;
   doc.head.appendChild(style);
   win.__blShare = async (opts = {}) => {
-    const url = link(opts.banks), text = opts.text || "Indian bank shares, compared on BankLens";
+    const url = link(opts.banks), text = opts.text || "Indian bank shares, compared on AXIOM";
     if (win.matchMedia("(pointer: coarse)").matches && win.navigator.share) {
-      try { await win.navigator.share({ title: "BankLens", text, url }); return; }
+      try { await win.navigator.share({ title: "AXIOM", text, url }); return; }
       catch (e) { if (e && e.name === "AbortError") return; }
     }
     doc.getElementById("bl-share")?.remove();
@@ -52,10 +52,10 @@
     box.id = "bl-share";
     box.innerHTML = `<div class="card" role="dialog" aria-label="Share this page">
       <div class="top"><b>Share this page</b><button class="x" aria-label="Close">×</button></div>
-      <p>The link opens BankLens on this page${url.includes("banks=") ? ", with the same banks picked" : ""}.</p>
+      <p>The link opens AXIOM on this page${url.includes("banks=") ? ", with the same banks picked" : ""}.</p>
       <div class="row"><input readonly value="${esc(url)}" aria-label="Link to this page"><button class="copy">Copy link</button></div>
       <div class="apps"><a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text + " " + url)}">WhatsApp</a>
-        <a target="_top" href="mailto:?subject=${encodeURIComponent("BankLens")}&body=${encodeURIComponent(text + "\n" + url)}">Email</a></div></div>`;
+        <a target="_top" href="mailto:?subject=${encodeURIComponent("AXIOM")}&body=${encodeURIComponent(text + "\n" + url)}">Email</a></div></div>`;
     doc.body.appendChild(box);
     const field = box.querySelector("input"), btn = box.querySelector(".copy");
     const close = () => { box.remove(); doc.removeEventListener("keydown", onKey); };
