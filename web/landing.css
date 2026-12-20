@@ -87,7 +87,7 @@ body:has(.ft) [data-testid="stBottomBlockContainer"] {display: none}
 .ft .ghost:hover {background: rgba(255,255,255,.13)}
 
 /* ---------- hero ---------- */
-.ft .hero {min-height: 100vh; display: flex; align-items: flex-end; padding-bottom: 9vh; overflow: hidden;
+.ft .hero {min-height: 100vh; display: flex; align-items: flex-end; padding-top: 110px; padding-bottom: 9vh; overflow: hidden;
   background: radial-gradient(120% 80% at 70% 10%, #1b2266 0%, #0b1033 45%, #070a1f 75%)}
 .ft .hero canvas {position: absolute; inset: 0; width: 100%; height: 100%; display: block}
 .ft .planet {position: absolute; width: 46vw; height: 46vw; max-width: 720px; max-height: 720px; right: -8vw; top: -16vw;
@@ -416,7 +416,7 @@ body:has(.ft) [data-testid="stElementContainer"]:has(.ft) {animation: none !impo
 .ft .pill .links {display: contents}
 .ft.phone .pill .links, .ft.phone .pill > .cta {display: none}
 .ft.phone .pill {display: none}
-.ft.phone .hero {min-height: 92vh; padding-bottom: 120px}
+.ft.phone .hero {min-height: 92vh; padding-top: 88px; padding-bottom: 120px}  /* the heading always starts below the top bar */
 .ft.phone .hero .wrap {grid-template-columns: 1fr; gap: 22px}
 .ft.phone .hero h1 {font-size: 3.05rem}
 .ft.phone .hero .sub {flex-wrap: wrap; gap: 8px; font-size: .92rem}
