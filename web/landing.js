@@ -320,6 +320,8 @@ export default function (component) {
       </div>
       <div class="panel picks">
         <div><h3>Banks to compare</h3><div class="n"></div></div>
+        <div class="padd"><label class="psearch">${ICON.search}<input placeholder="Search any bank to add" aria-label="Search any bank to add" autocomplete="off" enterkeyhint="done"></label>
+          <div class="pres" role="listbox"></div></div>
         <div class="plist"></div>
         <div class="quick">${Object.keys(D.quick).map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
         <div class="note">Not sure? Try a quick pick. Recently listed banks have a shorter history.</div>
@@ -636,6 +638,39 @@ export default function (component) {
       picks = [...picks, name]; toast(`Added ${name}`);
     }
     refreshPicks();
+  }
+
+  // ------------------------------------------------------------ search any bank and add it to the picks
+  {
+    const box = $(".padd"), input = box.querySelector("input"), list = box.querySelector(".pres");
+    let found = [], active = 0;
+    const draw = () => {
+      const q = input.value.trim();
+      found = q ? findBanks(q).slice(0, phone ? 6 : 5) : [];
+      list.innerHTML = !q ? "" : found.map((b, i) => {
+        const has = picks.includes(b.n);
+        return `<div class="pr${i === active ? " on" : ""}${has ? " in" : ""}" data-i="${i}" role="option" aria-selected="${has}">
+          <div><b>${esc(b.n)}</b><span>NSE: ${esc(b.t || "")} · ${esc(b.g)}</span></div><em>${has ? "✓ Added" : "+ Add"}</em></div>`;
+      }).join("") || `<div class="pnone">No bank matches "${esc(q)}". Try its name or NSE code.</div>`;
+      box.classList.toggle("open", !!q);
+    };
+    const choose = (b) => {
+      if (!b) return;
+      togglePick(b.n);
+      input.value = ""; active = 0; draw();
+    };
+    on(input, "input", () => { active = 0; draw(); });
+    on(input, "keydown", (e) => {
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && found.length) {
+        e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : -1) + found.length) % found.length; draw();
+      } else if (e.key === "Enter") { e.preventDefault(); choose(found[active]); }
+      else if (e.key === "Escape") { input.value = ""; draw(); input.blur(); }
+    });
+    on(list, "mousedown", (e) => {
+      e.preventDefault();  // keep the keyboard up, so the next bank can be typed straight away
+      const r = e.target.closest(".pr");
+      if (r) choose(found[+r.dataset.i]);
+    });
   }
 
   // ------------------------------------------------------------ segmented controls
@@ -1044,7 +1079,7 @@ export default function (component) {
     $(".picks .n").textContent = picks.length ? `${picks.length} of ${MOST} picked` : "None yet";
     $(".plist").innerHTML = picks.map((p) => `<div class="pk"><i style="background:${col[p]}"></i><span>${esc(p)}</span>
       <em>${pct(byName[p].r5)}</em><button data-rm="${esc(p)}" aria-label="Remove ${esc(p)}">${ICON.x}</button></div>`).join("")
-      || `<div class="pempty">${isTouch ? "Tap" : "Click"} dots on the map, search a bank, or try a quick pick below.</div>`;
+      || `<div class="pempty">Search for any bank above, ${isTouch ? "tap" : "click"} dots on the map, or try a quick pick below.</div>`;
     $(".go2").classList.toggle("off", picks.length < 2);
     $(".dash-who").textContent = picks.length ? `${picks.length} bank${picks.length > 1 ? "s" : ""} you picked` : "Six largest banks";
     $(".dash-note").textContent = picks.length ? "Prices, growth and ratings for the banks you picked, live from the market."
