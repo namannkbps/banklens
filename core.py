@@ -90,8 +90,13 @@ def last_session(now=None):
 def add_missing_days(raw, now=None):
     """Yahoo Finance often publishes a day's daily prices hours after the market shuts, while its
     5-minute prices are already out. Until then, build the missing days from those: first open,
-    highest high, lowest low, last trade and total volume. The dates filled are listed in
-    raw.attrs["provisional"]; Yahoo's own daily prices take their place at the next refresh."""
+    highest high, lowest low and total volume. The close is the NSE's official closing price
+    (an average of the last half hour, the same figure Yahoo's quote page shows), which Yahoo
+    already gives with the 5-minute prices; the last trade is used only if that is missing.
+    The dates filled are listed in raw.attrs["provisional"]; Yahoo's own daily prices take
+    their place at the next refresh."""
+    from concurrent.futures import ThreadPoolExecutor
+
     import yfinance as yf
 
     raw.attrs["provisional"] = []
@@ -100,8 +105,25 @@ def add_missing_days(raw, now=None):
         return raw
     try:
         names = {BANKS[b]: b for b in raw["Close"].columns if b in BANKS} | {INDEX_TICKER: INDEX}
-        bars = yf.download(list(names), period="5d", interval="5m", auto_adjust=True, progress=False).rename(columns=names, level=1)
+        def fetch(ticker):
+            try:
+                t = yf.Ticker(ticker)
+                h = t.history(period="5d", interval="5m", auto_adjust=True)
+                meta = t.history_metadata or {}
+                return h, meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+            except Exception:
+                return None, None, None
+
+        with ThreadPoolExecutor(8) as pool:
+            got = dict(zip(names.values(), pool.map(fetch, list(names))))
+        bars = pd.concat({c: g[0][list(FIELDS)] for c, g in got.items() if g[0] is not None and len(g[0])}, axis=1).swaplevel(axis=1)
+        bars = bars.reindex(columns=pd.MultiIndex.from_product([FIELDS, list(names.values())]))  # a bank Yahoo skipped stays blank
         bars.index = bars.index.tz_convert("Asia/Kolkata") if bars.index.tz else bars.index.tz_localize("UTC").tz_convert("Asia/Kolkata")
+        official = {}  # the official close, and the day it belongs to
+        for c, (_, price, when) in got.items():
+            if price and when is not None:
+                when = pd.Timestamp(when, unit="s", tz="UTC") if not isinstance(when, pd.Timestamp) else when
+                official[c] = (when.tz_convert("Asia/Kolkata").date(), float(price))
         day = bars.index.date
         rows = {}
         for d in sorted(set(day)):
@@ -111,7 +133,8 @@ def add_missing_days(raw, now=None):
             row = {("Open", c): b["Open"][c].dropna().iloc[0] if b["Open"][c].notna().any() else float("nan") for c in names.values()}
             row |= {("High", c): b["High"][c].max() for c in names.values()}
             row |= {("Low", c): b["Low"][c].min() for c in names.values()}
-            row |= {("Close", c): b["Close"][c].dropna().iloc[-1] if b["Close"][c].notna().any() else float("nan") for c in names.values()}
+            row |= {("Close", c): official[c][1] if official.get(c, (None,))[0] == d
+                    else (b["Close"][c].dropna().iloc[-1] if b["Close"][c].notna().any() else float("nan")) for c in names.values()}
             row |= {("Volume", c): b["Volume"][c].sum() for c in names.values()}
             # a real trading day: our four banks all traded, into the last half hour
             if all(pd.notna(row[("Close", c)]) for c in DEFAULT) and b.index[-1].time() >= pd.Timestamp("15:00").time():
