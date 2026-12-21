@@ -21,7 +21,7 @@ export default function (component) {
     mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>',
     cap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c1.5 1.6 3.5 2.4 5.5 2.4s4-.8 5.5-2.4V11"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
-    lens: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none"><g transform="translate(16 14.6)"><g><animateTransform attributeName="transform" type="scale" values="1;1;1.4;1.4;1" keyTimes="0;.74;.8;.94;1" calcMode="spline" keySplines=".3 0 .2 1;.3 0 .2 1;.3 0 .2 1;.3 0 .2 1" dur="6s" repeatCount="indefinite"/><g transform="translate(-16 -14.6)" fill="#8b93ff"><animate attributeName="fill" values="#8b93ff;#8b93ff;#d7ff3f;#d7ff3f;#8b93ff" keyTimes="0;.74;.8;.94;1" dur="6s" repeatCount="indefinite"/><path d="M11.5 13 16 10l4.5 3z"/><rect x="12.2" y="13.6" width="1.8" height="4" rx=".4"/><rect x="15.1" y="13.6" width="1.8" height="4" rx=".4"/><rect x="18" y="13.6" width="1.8" height="4" rx=".4"/><rect x="11.5" y="18" width="9" height="1.3" rx=".4"/></g></g></g><g><animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 5;5 0;-5 0;0 0;0 0" keyTimes="0;.14;.3;.46;.62;.74;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1" dur="6s" repeatCount="indefinite"/><circle cx="16" cy="15" r="8" fill="#8b93ff" fill-opacity=".14" stroke="#e9ebff" stroke-width="2.2"/><path d="M21.8 20.8 25.4 24.4" stroke="#d7ff3f" stroke-width="3.2" stroke-linecap="round"/></g></svg>',
+    lens: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none"><mask id="axr-m"><rect width="120" height="120" fill="#fff"/><path d="M48 84 59 72 69 79 101 42" fill="none" stroke="#000" stroke-width="19" stroke-linejoin="round" stroke-linecap="round"/></mask><g mask="url(#axr-m)"><path class="axr-a" pathLength="100" d="M20 102 58 20 96 102" fill="none" stroke="#f1f2ff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/></g><path class="axr-b" pathLength="100" d="M48 84 59 72 69 79 101 42" fill="none" stroke="#d7ff3f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/><circle class="axr-c" cx="101" cy="42" r="8.5" fill="#d7ff3f"/></svg>',
     spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6M5.3 5.3l4.2 4.2M14.5 14.5l4.2 4.2M5.3 18.7l4.2-4.2M14.5 9.5l4.2-4.2"/></svg>',
     phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',
     desk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
@@ -33,6 +33,7 @@ export default function (component) {
     x: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     search: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
   };
+  const LOGO = (k) => ICON.lens.replace(/axr-m/g, "axr-m" + k);  // the AXIOM mark; each copy needs its own mask id
   const PAGE_ICON = { "Compare Banks": "orbit", "Risk Forecast": "chart", "Shocks (VAR)": "route", "ARDL": "chart",
     "Forecasting": "chart", "Machine Learning": "spark", "Portfolio": "coins", "Algo Trading": "chart",
     "Calculator": "coins", "Final Verdict": "route" };
@@ -266,7 +267,7 @@ export default function (component) {
   root.innerHTML = `
   <div class="grain"></div><div class="progress"></div><div class="cur"></div><div class="cur-ring"></div>
   <header class="nav"><div class="wrap">
-    <a class="logo" href="#ft-top">${ICON.lens}<span>AXI<b>OM</b></span></a>
+    <a class="logo" href="#ft-top">${LOGO("t")}<span>AXI<b>OM</b></span></a>
     <nav class="pill">
       <span class="links">
         <a href="#ft-universe">Universe</a><a href="#ft-dash">Dashboard</a><a href="#ft-journey">Journey</a><a href="#ft-grow">Grow</a><a href="#ft-play">Play</a>
@@ -333,7 +334,7 @@ export default function (component) {
       <h2>The market, <span class="it">at a glance.</span></h2></div>
       <p class="dash-note"></p></div></div>
     <div class="app">
-      <aside class="side"><div class="brand">${ICON.lens}AXI<b>OM</b></div>
+      <aside class="side"><div class="brand">${LOGO("s")}AXI<b>OM</b></div>
         <a class="on">${ICON.home}Overview</a>
         ${D.pages.slice(1, 8).map((p) => `<a data-go="${esc(p.p)}">${ICON[PAGE_ICON[p.t] || "chart"]}${esc(p.t)}${p.t === "Machine Learning" ? '<span class="new">New</span>' : ""}</a>`).join("")}
       </aside>
@@ -403,7 +404,7 @@ export default function (component) {
   </div>
   ${teamBlock()}
   <footer class="foot"><div class="wrap">
-    <div><a class="logo" href="#ft-top" style="display:inline-flex">${ICON.lens}<span>AXI<b>OM</b></span></a>
+    <div><a class="logo" href="#ft-top" style="display:inline-flex">${LOGO("f")}<span>AXI<b>OM</b></span></a>
       <p>A Financial Analytics project by Group 6, NMIMS Bangalore. Prices live from Yahoo Finance, adjusted for dividends and splits. Risk-free rate live from the Reserve Bank of India. For learning, not investment advice. MIT licence.</p></div>
     <div><h5>The journey</h5>${D.pages.slice(1, 7).map((p) => `<a data-go="${esc(p.p)}">${esc(p.t)}</a>`).join("")}</div>
     <div><h5>&nbsp;</h5>${D.pages.slice(7).map((p) => `<a data-go="${esc(p.p)}">${esc(p.t)}</a>`).join("")}</div>
@@ -417,7 +418,7 @@ export default function (component) {
   <button class="sidetab" type="button" aria-label="Open the menu" aria-expanded="false"><span class="bars"><i></i><i></i><i></i></span><span class="lbl">Menu</span></button>
   <div class="sidescrim"></div>
   <aside class="sidemenu" aria-label="All pages" aria-hidden="true">
-    <div class="smhead"><span class="logo">${ICON.lens}<span>AXI<b>OM</b></span></span>
+    <div class="smhead"><span class="logo">${LOGO("m")}<span>AXI<b>OM</b></span></span>
       <button class="smclose" type="button" aria-label="Close the menu">${ICON.x}</button></div>
     <div class="smbody">
       <a class="smhome" href="#ft-top">${ICON.home}<div><b>Home</b><span>This page: every bank, live</span></div></a>

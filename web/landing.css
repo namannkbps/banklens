@@ -497,6 +497,9 @@ body:has(.ft) [data-testid="stElementContainer"]:has(.ft) {animation: none !impo
 .ft.phone.hosted .toast {bottom: 144px}
 .ft.phone.hosted .foot {padding-bottom: 154px}
 
+/* The AXIOM mark: the A draws itself, the price line climbs through it, the dot lands */
+.ft .axr-a,.axr-b{stroke-dasharray:100 200}.ft .axr-a{animation:axr-a 6s infinite cubic-bezier(.6,0,.2,1)}.ft .axr-b{animation:axr-b 6s infinite cubic-bezier(.5,0,.2,1)}.ft .axr-c{transform-origin:101px 42px;animation:axr-c 6s infinite}@keyframes axr-a{0%{stroke-dashoffset:100;opacity:0}2%{opacity:1}20%,95%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}@keyframes axr-b{0%,18%{stroke-dashoffset:100;opacity:0}20%{opacity:1}38%,95%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}@keyframes axr-c{0%,36%{transform:scale(0)}42%{transform:scale(1.45)}47%,95%{transform:scale(1)}100%{transform:scale(0)}}
+
 @media (prefers-reduced-motion: reduce) {
   .ft *, .ft *::before, .ft *::after {animation: none !important; transition: none !important}
   .ft .hero h1 .w > span, .ft .fade, .ft [data-reveal] {transform: none; opacity: 1}
