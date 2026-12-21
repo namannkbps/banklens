@@ -336,7 +336,7 @@ with main:
             "Sharpe": st.column_config.NumberColumn(format="%.2f"), "Beta": st.column_config.NumberColumn(format="%.2f"),
             "Analysts": st.column_config.NumberColumn(format="%d"),
             **{c: st.column_config.NumberColumn(YOY.get(c, c), format="%.2f%%" if c in ("ROA", "NIM", "Dividend yield") else "%.1f%%",
-                                                help=fundamentals.COLUMNS.get(c))
+                                                help=" ".join(filter(None, (fundamentals.COLUMNS.get(c), fundamentals.MEANINGS.get(c)))) or None)
                for c in PCT if c != "Where in 52-week range"}})
     rows = picked.selection.rows if picked and picked.selection else []
     chosen_rows = [view.index[i] for i in rows if i < len(view)][:ui.MOST]
@@ -416,11 +416,20 @@ with years_tab:
     st.caption("Yearly figures from the company accounts on Yahoo Finance (usually the last four years).")
 
 with st.expander("What the measures mean"):
-    st.markdown("\n".join(f"- **{k}**: {v}" for k, v in fundamentals.COLUMNS.items()) + f"""
+    st.markdown("\n".join(f"- **{k}**: {v}" + (f"  \n  :gray[*In plain words:* {fundamentals.MEANINGS[k]}]" if k in fundamentals.MEANINGS else "")
+                          for k, v in fundamentals.COLUMNS.items()) + f"""
 - **Yearly return, risk, Sharpe, worst fall, beta**: from daily prices over the last {ui.period_name(years)}.
-  Beta: how much the bank moves when Bank Nifty moves 1%.
+  Beta: how much the bank moves when Bank Nifty moves 1%.  
+  :gray[*In plain words:* **return** is how much the share price grew in an average year. **Risk** is how much the
+  price swings in a year: higher means a bumpier ride. **Sharpe** is the return earned above a safe government bill
+  for each unit of risk: higher is better, above 1 is good. **Worst fall** is the biggest drop from a high to a later
+  low. A **beta** of 1.2 means the bank tends to move 1.2% when Bank Nifty moves 1%.]
 - Yahoo Finance does not publish **bad loans (NPA)**, **CASA** or **capital adequacy (CAR)**. Find those in each bank's
-  results or on the RBI website.
+  results or on the RBI website.  
+  :gray[*In plain words:* **NPA** are loans the borrower has stopped repaying for over 90 days. **CASA** is the share
+  of deposits kept in current and savings accounts, the cheapest money a bank can get. **CAR** is the bank's own
+  capital compared with its risky loans: its cushion against losses, which the RBI requires to be at least 11.5%
+  (9% plus a 2.5% buffer).]
 - Company figures: {"live from Yahoo Finance" if figures_live else "a saved copy, because Yahoo Finance is not responding"}.
 """)
 

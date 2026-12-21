@@ -37,6 +37,34 @@ COLUMNS = {
     "Analysts": "How many analysts Yahoo tracks for the bank.",
 }
 
+# What each measure means in plain words, shown under its formula. Measures that explain themselves have none.
+MEANINGS = {
+    "Market cap (₹ cr)": "What the stock market says the whole bank is worth today. Bigger usually means a larger, "
+                         "more established bank.",
+    "P/E": "How many rupees investors pay for every ₹1 the bank earns in a year. A P/E of 15 means ₹15 for each ₹1 of "
+           "yearly profit. Earnings per share is the year's profit divided by the number of shares.",
+    "P/B": "Book value is what would be left for shareholders if the bank sold everything it owns and paid back all "
+           "it owes. A P/B of 2 means the share costs twice that. Below 1, the market values the bank at less than "
+           "its own books, often a sign of worry about bad loans.",
+    "ROE": "Profit made on each ₹100 of the owners' own money (not the depositors'). An ROE of 15% means ₹15 of profit "
+           "a year on every ₹100 the shareholders have in the bank. Higher is better.",
+    "ROA": "Profit made on each ₹100 of loans, investments and everything else the bank holds. Banks run mostly on "
+           "depositors' money, so this number is small: ₹1 a year on every ₹100 is good.",
+    "NIM": "Net interest income is the interest a bank earns on its loans and investments minus the interest it pays "
+           "to its depositors and lenders: the bank's main source of earnings. NIM shows that gap for every ₹100 the "
+           "bank holds: a NIM of 3.5% means it keeps ₹3.50 a year. Higher means the bank lends more profitably.",
+    "Cost to income": "Out of every ₹100 the bank earns (its interest margin plus fees), how much goes on salaries, "
+                      "branches, technology and other running costs. 45% means ₹45 of every ₹100.",
+    "Loan growth": "How fast the bank is lending more. Steady growth means it is winning customers; very fast growth "
+                   "can mean riskier lending.",
+    "Profit growth": "How much more (or less) the bank earned than the year before.",
+    "Dividend yield": "The cash the bank pays its shareholders each year. A 2% yield means ₹2 a year for every ₹100 of "
+                      "shares you hold.",
+    "Analyst target": "Analysts at brokerages study the bank and say what they expect the share price to be, usually a "
+                      "year from now.",
+    "Analysts": "The more analysts, the more an average target can be trusted. One analyst's target is only one opinion.",
+}
+
 
 def _row(frame, names):
     """First matching row of a Yahoo statement, oldest year first."""
