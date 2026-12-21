@@ -112,8 +112,9 @@ def show():
     quick, largest, caps = {ui.GROUP_NAME: [b for b in ui.GROUP if b in names]}, [b for b in core.LARGEST if b in names], {}
     try:
         sizes = ui.company_figures()[0]["Market cap (₹ cr)"].reindex(names).dropna().sort_values(ascending=False)
-        largest = list(sizes.index[:6])
-        quick["Largest 10"] = list(sizes.index[:10])
+        if len(sizes) >= 2:  # keep the fixed list if the market-cap lookup came back empty
+            largest = list(sizes.index[:6])
+            quick["Largest 10"] = list(sizes.index[:10])
         caps = {b: round(float(v)) for b, v in sizes.items()}
     except Exception:  # the page still works without company figures
         pass

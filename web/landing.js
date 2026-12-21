@@ -233,7 +233,8 @@ export default function (component) {
     } catch (e) { /* storage blocked */ }
     return D.picks.filter((n) => byName[n]);
   })();
-  const largest = (D.largest || []).filter((n) => byName[n]);
+  let largest = (D.largest || []).filter((n) => byName[n]);
+  if (!largest.length) largest = D.banks.slice(0, 6).map((b) => b.n);  // never leave the page with no banks to draw
   const pool = () => (picks.length ? picks : largest);  // what the dashboard and the race show
   const colourOf = () => Object.fromEntries(pool().map((n, i) => [n, PAL[i] || "#aab0d8"]));
   const savePicks = () => { try { sessionStorage.setItem("ft-picks", JSON.stringify({ sig: D.picks.join("|"), list: picks })); } catch (e) { /* ignore */ } };
@@ -837,6 +838,7 @@ export default function (component) {
   let weights = {};
   function renderJourney() {
     const fp = pool().slice(0, 6);  // six colours at most
+    if (!fp.length) return;
     const col = colourOf(), vis = (i) => $(`[data-vis="${i}"] .in`);
     // 1. returns over 5 years, bars either side of zero
     const mx = Math.max(...fp.map((p) => Math.abs(byName[p].r5)), 0.01);
