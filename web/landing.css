@@ -164,9 +164,6 @@ body:has(.ft) [data-testid="stBottomBlockContainer"] {display: none}
   border: 1px solid var(--line); color: var(--soft); transition: all .2s}
 .ft .chipf i {width: 9px; height: 9px; border-radius: 50%}
 .ft .chipf.on {color: var(--ink); border-color: var(--line2); background: rgba(255,255,255,.06)}
-.ft .search {margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 10px;
-  border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--soft)}
-.ft .search input {background: none; border: 0; outline: 0; color: var(--ink); font: inherit; font-size: .9rem; width: 150px}
 .ft .chart {position: relative; height: 540px}
 .ft .chart svg {width: 100%; height: 100%; display: block; overflow: visible}
 .ft .axis text {fill: var(--mute); font-size: 12px; font-family: var(--sans)}
@@ -448,8 +445,6 @@ body:has(.ft) [data-testid="stElementContainer"]:has(.ft) {animation: none !impo
 .ft.phone .controls {overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none}
 .ft.phone .controls::-webkit-scrollbar {display: none}
 .ft.phone .controls > * {flex: none}
-.ft.phone .search {margin-left: 0}
-.ft.phone .search input {width: 110px}
 .ft.phone .chart {height: 380px}
 .ft.phone .tip {position: fixed; left: 12px !important; right: 12px; top: auto !important; bottom: 92px; width: auto;
   pointer-events: auto; border-radius: 20px}

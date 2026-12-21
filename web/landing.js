@@ -314,7 +314,6 @@ export default function (component) {
           <div class="seg" data-seg="period"><span class="thumb"></span><button data-v="5" class="on">5 years</button><button data-v="1">1 year</button></div>
           <span class="chipf on" data-g="All">All</span>
           ${D.groups.map((g) => `<span class="chipf" data-g="${esc(g)}">${esc(g)}</span>`).join("")}
-          <label class="search">${ICON.search}<input placeholder="Find a bank" aria-label="Find a bank"></label>
         </div>
         <div class="chart"><svg></svg><div class="tip"></div></div>
       </div>
@@ -791,7 +790,6 @@ export default function (component) {
     const c = e.target.closest(".chipf"); if (!c) return;
     group = c.dataset.g; $$(".chipf").forEach((x) => x.classList.toggle("on", x === c)); paintDots();
   });
-  on($(".search input"), "input", (e) => { query = e.target.value.trim(); paintDots(); });
   seg("period", (v) => { period = v; hideTip(); layoutUniverse(); });
 
   // ------------------------------------------------------------ data series for the pool()
