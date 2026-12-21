@@ -68,8 +68,63 @@ def download_prices():
     raw = raw[[*((f, b) for f in FIELDS for b in found), ("Close", INDEX)]]
     if raw[("Close", INDEX)].isna().mean() > 0.01:
         raise ValueError("Yahoo Finance returned too little data")
+    raw = add_missing_days(raw)
     # Fill the odd missing day, but never invent prices from before a bank was listed
-    return raw.ffill().fillna({("Close", INDEX): raw[("Close", INDEX)].bfill()})
+    out = raw.ffill().fillna({("Close", INDEX): raw[("Close", INDEX)].bfill()})
+    out.attrs = raw.attrs
+    return out
+
+
+def last_session(now=None):
+    """The last day whose trading is over: today after 3:40 pm IST on a weekday, else the weekday before."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    now = now or datetime.now(ZoneInfo("Asia/Kolkata"))
+    day = now.date() if (now.hour, now.minute) >= (15, 40) else now.date() - timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
+
+
+def add_missing_days(raw, now=None):
+    """Yahoo Finance often publishes a day's daily prices hours after the market shuts, while its
+    5-minute prices are already out. Until then, build the missing days from those: first open,
+    highest high, lowest low, last trade and total volume. The dates filled are listed in
+    raw.attrs["provisional"]; Yahoo's own daily prices take their place at the next refresh."""
+    import yfinance as yf
+
+    raw.attrs["provisional"] = []
+    want = last_session(now)
+    if raw.index[-1].date() >= want:
+        return raw
+    try:
+        names = {BANKS[b]: b for b in raw["Close"].columns if b in BANKS} | {INDEX_TICKER: INDEX}
+        bars = yf.download(list(names), period="5d", interval="5m", auto_adjust=True, progress=False).rename(columns=names, level=1)
+        bars.index = bars.index.tz_convert("Asia/Kolkata") if bars.index.tz else bars.index.tz_localize("UTC").tz_convert("Asia/Kolkata")
+        day = bars.index.date
+        rows = {}
+        for d in sorted(set(day)):
+            if not raw.index[-1].date() < d <= want:
+                continue
+            b = bars[day == d]
+            row = {("Open", c): b["Open"][c].dropna().iloc[0] if b["Open"][c].notna().any() else float("nan") for c in names.values()}
+            row |= {("High", c): b["High"][c].max() for c in names.values()}
+            row |= {("Low", c): b["Low"][c].min() for c in names.values()}
+            row |= {("Close", c): b["Close"][c].dropna().iloc[-1] if b["Close"][c].notna().any() else float("nan") for c in names.values()}
+            row |= {("Volume", c): b["Volume"][c].sum() for c in names.values()}
+            # a real trading day: our four banks all traded, into the last half hour
+            if all(pd.notna(row[("Close", c)]) for c in DEFAULT) and b.index[-1].time() >= pd.Timestamp("15:00").time():
+                rows[pd.Timestamp(d)] = row
+        if rows:
+            extra = pd.DataFrame.from_dict(rows, orient="index").reindex(columns=raw.columns)
+            extra.index.name = raw.index.name
+            attrs = raw.attrs
+            raw = pd.concat([raw, extra])
+            raw.attrs = attrs | {"provisional": [d.date() for d in rows]}
+    except Exception:  # the 5-minute prices are only a stopgap: without them, show the last full day
+        pass
+    return raw
 
 
 def load_snapshot():

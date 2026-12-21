@@ -798,6 +798,9 @@ def sources(extra=""):
     pick = st.session_state.get("rf_source", rates.DEFAULT)
     state = ":green[● Live]" if live and rates_live else ":orange[● Saved copy]"
     late = freshness(raw.index[-1])
+    if raw.index[-1].date() in raw.attrs.get("provisional", []):
+        late = ((late + " · ") if late else "") + (f"{raw.index[-1]:%d %b} uses each bank's last trade of the day, "
+                                                   "until Yahoo Finance publishes the official closing prices")
     return (f"{state} · Prices to {raw.index[-1]:%d %b %Y} from [Yahoo Finance]({YAHOO}) · Risk-free rate "
             f"{found['rates'].get(pick, 0):.2f}% ({pick}) from [RBI]({RBI})" + (f" · {extra}" if extra else "")
             + (f" · {late}" if late else ""))
