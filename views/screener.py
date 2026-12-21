@@ -17,7 +17,8 @@ groups = ui.group_of()
 mine = ui.chosen()
 
 ui.title("Bank Screener", source="Company figures from [Yahoo Finance](https://finance.yahoo.com/)")
-st.write(f"All {everything.shape[1]} listed banks in one table. Set the filters, then tick the banks you like to compare them.")
+st.write(f"All {everything.shape[1]} listed banks in one table" + (", starting with the banks you picked" if ui.picked_by_visitor() else "")
+         + ". Set the filters, then tick the banks you like to compare them.")
 
 
 @st.cache_data(show_spinner="Measuring every bank...")
@@ -151,6 +152,27 @@ def panel_head(box, on):
     box.html(f'<div class="fh">Filters<span>{note}</span></div>')
 
 
+# The banks the visitor picked come first: the bank-name filter starts with them, and "All banks" is one tap away.
+yours = [b for b in (st.session_state.get("banks") or []) if b in table.index] if ui.picked_by_visitor() else []
+if st.session_state.get("_flt_src") != tuple(yours):  # newly picked banks: start with them
+    st.session_state["_flt_src"] = tuple(yours)
+    st.session_state["flt_names"] = list(yours)
+elif "flt_names" not in st.session_state:  # back on this page: as the visitor left it
+    st.session_state["flt_names"] = [b for b in st.session_state.get("_flt_keep", yours) if b in table.index]
+ALL_LABEL, YOURS_LABEL = f"All {len(table)} banks", f"Your {len(yours)} banks"
+
+
+def scope_changed():
+    v = st.session_state.get("flt_scope")
+    if v == ALL_LABEL:
+        st.session_state["flt_names"] = []
+    elif v == YOURS_LABEL:
+        st.session_state["flt_names"] = list(yours)
+
+
+cur = st.session_state.get("flt_names") or []
+st.session_state["flt_scope"] = ALL_LABEL if not cur else YOURS_LABEL if yours and set(cur) == set(yours) else None
+
 phone = ui.is_phone()
 if phone:
     side = main = st.container()
@@ -160,8 +182,12 @@ with side.container(key="filters"):
     head = st.empty()
     basics = st.expander("Show the basic filters") if phone else st.container()
     with basics:
+        if yours:
+            st.pills("Banks to show", [YOURS_LABEL, ALL_LABEL], key="flt_scope", on_change=scope_changed,
+                     help="Your banks are the ones you picked. Add more in the box below, or show every listed bank.")
         wanted = st.multiselect("Bank name", list(table.index), key="flt_names", placeholder="All banks",
-                                filter_mode="contains", help="Type a name to see only that bank, or a few.")
+                                filter_mode="contains", help="Type a name to add a bank. Leave it empty to see all banks.")
+        st.session_state["_flt_keep"] = list(wanted)
         kinds = st.pills("Kind of bank", KINDS, selection_mode="multi", default=KINDS, key="flt_kinds") or KINDS
         size_pick = st.selectbox("Market value", list(SIZES), key="flt_size")
         limits = []
@@ -293,6 +319,7 @@ with main:
         names = [st.session_state["_screen_rows"][i] for i in rows if i < len(st.session_state["_screen_rows"])]
         if len(names) >= 2:
             st.session_state["banks"] = names[:ui.MOST]
+            st.session_state["_flt_src"] = tuple(b for b in names[:ui.MOST])  # ticking must not narrow the table
 
 
     picked = st.dataframe(
@@ -317,6 +344,7 @@ with main:
     if len(chosen_rows) >= 2:
         def study(names=tuple(chosen_rows)):
             st.session_state["banks"] = list(names)
+            st.session_state["_flt_src"] = tuple(names)
             st.session_state["_to_compare"] = True
 
         x.button(f"Compare these {len(chosen_rows)} banks", type="primary", icon=":material/compare_arrows:", on_click=study)

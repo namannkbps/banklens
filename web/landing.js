@@ -423,7 +423,7 @@ export default function (component) {
     <div class="smhead"><span class="logo">${LOGO("m")}<span>AXI<b>OM</b></span></span>
       <button class="smclose" type="button" aria-label="Close the menu">${ICON.x}</button></div>
     <div class="smbody">
-      <a class="smhome" href="#ft-top">${ICON.home}<div><b>Home</b><span>This page: every bank, live</span></div></a>
+      <a class="smhome" href="#ft-top">${ICON.home}<div><b>Home</b></div></a>
       <a class="smhome" href="#ft-movers">${ICON.spark}<div><b>Last trading day</b><span>Best bank, top risers and fallers</span></div></a>
       <a class="smhome" data-go="${esc(D.yes_story)}">${ICON.spark}<div><b>YES Bank's story</b><span>Our bank, 2005 to today, in ten moments</span></div></a>
       <a class="smhome" href="#ft-play">${ICON.orbit || ICON.spark}<div><b>Play</b><span>Guess the bank, or a head-to-head</span></div></a>
