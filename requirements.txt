@@ -1,4 +1,4 @@
-# AXIOM: the libraries the app needs (Streamlit Community Cloud installs these when the app restarts). Last release: 22 December 2026, menu fits every window, NMIMS logo
+# AXIOM: the libraries the app needs (Streamlit Community Cloud installs these when the app restarts). Last release: 22 December 2026, number tiles fit narrow windows
 streamlit==1.68.0
 pandas==3.1.2
 numpy==2.5.5

@@ -309,7 +309,7 @@ h1, h2, h3 {letter-spacing:-.035em}
 [data-testid="stMetricValue"] {letter-spacing:-.03em}
 [data-testid="stMetric"] {container-type:inline-size}
 @container (max-width:175px) {[data-testid="stMetric"] > div {padding-left:0; padding-right:0}
-  [data-testid="stMetricValue"] {font-size:clamp(1.1rem, 25cqw, 2.25rem)}}
+  [data-testid="stMetricValue"] {font-size:clamp(1.05rem, 21.5cqw, 2.25rem)}}
 @media (max-width:1180px) {.st-key-setup [data-testid="stPopover"] button {padding-left:8px; padding-right:8px}
   .st-key-setup [data-testid="stPopover"] button p {font-size:.8rem}}
 [data-testid="stMetricLabel"] div, [data-testid="stMetricLabel"] p, [data-testid="stMetricDelta"] div,
