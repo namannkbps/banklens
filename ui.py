@@ -532,7 +532,7 @@ button, [data-testid="stPageLink-NavLink"] {min-height:44px}
             'background:rgba(215,255,63,.06); border-left:3px solid #d7ff3f}'
             '.takeaway span {flex:none; font-size:.68rem; letter-spacing:.14em; text-transform:uppercase; color:#d7ff3f}'
             '.takeaway p {margin:0; font-size:.95rem; color:#e9ebff}')
-    css += '.st-key-topsearch {position:absolute !important; width:0 !important; height:0; overflow:hidden; margin:0 !important}'
+    css += '.st-key-topsearch, .st-key-axbot {position:absolute !important; width:0 !important; height:0; overflow:hidden; margin:0 !important}'
     st.html(f"<style>{css}</style><span class='look'></span>")
     st.html(f"<span class='ftcur'></span><style>{CURSOR_CSS}</style><script>{CURSOR_JS}{REMEMBER_JS}</script>",
             unsafe_allow_javascript=True)
@@ -1171,7 +1171,7 @@ html {background:#fff}
 [data-testid="stMainBlockContainer"] {zoom:1.12}
 #ftc-dot, #ftc-ring {display:none !important}
 html.ftc-on, html.ftc-on * {cursor:auto !important}
-.present-tip {position:fixed; right:14px; bottom:14px; z-index:99; padding:6px 12px; border-radius:99px; font:500 12px DM Sans, sans-serif;
+.present-tip {position:fixed; left:14px; bottom:14px; z-index:99; padding:6px 12px; border-radius:99px; font:500 12px DM Sans, sans-serif;
   background:rgba(7,10,31,.85); color:#e9ebff; border:1px solid rgba(255,255,255,.15)}
 """
 PRESENT_JS = """

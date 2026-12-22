@@ -495,11 +495,11 @@ body:has(.ft) [data-testid="stElementContainer"]:has(.ft) {animation: none !impo
 .ft.phone .tabbar a svg {width: 20px; height: 20px}
 .ft.phone .tabbar a.on {color: var(--ink); background: rgba(255,255,255,.07)}
 .ft.phone .tabbar a.on svg {color: var(--lime)}
-.ft.phone .fab {display: flex; position: fixed; right: 18px; bottom: 96px; z-index: 76; align-items: center; gap: 8px;
+.ft.phone .fab {display: flex; position: fixed; left: 18px;  /* the right corner is the helper bot's */ bottom: 96px; z-index: 76; align-items: center; gap: 8px;
   padding: 13px 18px; border-radius: 999px; background: var(--lime); color: #070a1f; font-weight: 600; font-size: .92rem;
   box-shadow: 0 12px 30px rgba(215,255,63,.25); transform: translateY(140px); transition: transform .45s cubic-bezier(.16,1,.3,1)}
 .ft.phone .fab.on {transform: none}
-.ft.phone.framed .fab {left: auto; right: calc(50% - 195px); width: auto; bottom: 126px}
+.ft.phone.framed .fab {left: calc(50% - 195px); right: auto; width: auto; bottom: 126px}
 .ft.phone .toast {bottom: 100px}
 /* Streamlit's own badge sits in the bottom-right corner of the hosted app, so the bar goes above it */
 .ft.phone.hosted .tabbar {bottom: 56px}

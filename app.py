@@ -5,7 +5,7 @@ import streamlit as st
 
 import core
 import ui
-from web import landing
+from web import bot, landing
 
 phone = ui.is_phone()
 st.set_page_config(page_title=ui.NAME, page_icon="web/favicon.png", layout="wide",
@@ -150,6 +150,7 @@ st.session_state["_page"] = page.title
 ui.present(st.session_state.get("present"))
 if page.title != ui.STORY[0][2]:  # the home page has its own search
     landing.top_search()
+bot.show()  # Axi, the helper bot, in the bottom-right corner of every page
 # On the lighter pages, get the slow models of the pages ahead ready in the background (the home page does the same)
 if page.title in ("Bank Screener", "Compare Banks", "Bank profile") and not st.session_state.get("offline"):
     import slow
