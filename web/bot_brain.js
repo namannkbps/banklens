@@ -1,6 +1,7 @@
 // AXIOM helper bot: works out the answer. No screen code here, so it can be tested on its own with Node.
 // Everything it says about banks comes from the figures the app itself uses (sent by web/bot.py). Answers are
-// { html, go: [buttons], ask: [follow-up questions] }; { wiki: "..." } means "look this up on Wikipedia".
+// { html, go: [buttons], ask: [follow-up questions] }. { wiki: "..." } means it does not know: ask the AI, or look it up on
+// Wikipedia. open: true means it has an answer, but the AI (when there is one) will answer the whole question better.
 const AXBrain = (() => {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const has = (v) => v !== null && v !== undefined && !Number.isNaN(v);
@@ -15,7 +16,7 @@ const AXBrain = (() => {
   const M = {
     npa: [/\b(gross )?(npas?|bad loans?|non[- ]performing)\b/, "Gross NPA", (v) => v + "%", "low"],
     casa: [/\bcasa\b/, "CASA ratio", (v) => v + "%", "high"],
-    car: [/\b(car|crar|capital adequacy)\b/, "Capital adequacy", (v) => v + "%", "high"],
+    car: [/\b(crar|capital adequacy|car ratio|car of)\b|^ (what is|explain|define|meaning of) (the )?car $/, "Capital adequacy", (v) => v + "%", "high"],
     beta: [/\bbeta\b/, "Beta", (v) => num(v), "low"],
     sharpe: [/\bsharpe?\b|risk[- ]adjusted/, "Sharpe ratio", (v) => num(v), "high"],
     fall: [/worst fall|draw ?down|biggest (fall|drop)|crash(ed)?\b/, "Worst fall", (v) => pct(v), "high"],
@@ -126,7 +127,13 @@ const AXBrain = (() => {
   };
   const clean = (s) => " " + String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/'s\b/g, "").replace(/[?!,;:"()]+|\.(?!\d)/g, " ").replace(/\s+/g, " ").trim() + " ";
 
+  // Words that belong to banking, money, this website or everyday questions. Anything else hints at another subject
+  const EVERYDAY = new Set(`a about above account accounts across add after again against all allocate also am amount an and another any anyone anything app are around as ask at available average away back bad balance banking be because become been before began being below best better between big bigger biggest both bottom bought but buy buying by calculate calculated calm calmest can change changed cheap cheaper cheapest check choose click close closed closing come company compare compared comparison cost could current currently daily data date day days deep define definition details did difference different do does doing done down drop dropped during each earn earned earning earnings easy either else enough etc even ever every example expensive explain fall fallen falling far fast fell few figure figures find first five for four from full future gain gained gainer gainers gains get getting give given go goes going good got great group grow growing grown growth had happen happened happening has have having he help helpful her here high higher highest him his hold holding how i if important in india indian info information into invest invested investing investment investments investor investors is issue it its just keep kind know last latest learn least less let like likely list listed little long look lose loser losers losing loss losses lot low lower lowest made main make many market markets may me mean meaning means measure measures might minimum model money month monthly months more most move moved moves moving much must my name near need net never new next nifty no normal not now number numbers of off often ok old on once one only open or other others our out over overall own page pages paid part pay paying people per percent performance perform performed performing performs period pick place plan please point possible present price prices private profit profitable profits public put question quick quote range rank ranking rate rates ratio read really reason recent recently relation return returns right rise risen rising risk risks riskier riskiest risky rose run rupees safe safer safest safety same say score sector section see sell selling set share shareholder shareholders shares she should show side simple since site size small smaller smallest so some someone something sort start steady step still stock stocks strong stronger strongest study such suggest take tell term terms than that the their them then there these they thing think this those three through time times to today together tomorrow too top total trade traded trader traders trades trading trend true try two type types under understand up us use used useful user using value values very volatile volatility want was way we weak weaker weakest website week weeks well went were what when where whether which while who whom whose why will with within without word words work working works worst worth would wrong year yearly years yes yesterday yet yield you your crore crores lakh lakhs thousand k cr rs inr ago till until sir maam dear hi hello hey thanks tips tip recommend recommended good banks bank government govt psu sectors finance financial fund funds credit loan loans deposit deposits interest dividend dividends capital asset assets book equity debt income margin quality stable undervalued overvalued expensive analyst analysts target targets upside download report share screen compare filter button menu tab phone mobile chart charts graph table games game play decide calculator forecast predict prediction predictions historical history simulation fd vs versus sip etf demat kyc broker sensex rbi sebi nse bse ipo tax taxes repo inflation economy`.split(/\s+/));
+  const PLACE = /\b(karnataka|axis|baroda|jammu|kashmir|maharashtra|federal|canara|jana|indian|capital|punjab|indus|jaipur|mercantile|union|equitas|bom|bob|sib|cub|au)\b/;
+
   function make(D) {
+    const SUBJECT = new Set([...D.pages, ...D.terms, ...D.rules].flatMap((x) => `${x.t} ${x.k || ""}`.toLowerCase().split(/[^a-z0-9&%-]+/)));
+    const foreign = (q) => q.split(/[^a-z0-9&%/-]+/).filter((w) => w.length > 1 && !/^[\d.,%/-]+(k|cr|yr|yrs)?$/.test(w) && !EVERYDAY.has(w) && !SUBJECT.has(w) && !Object.values(M).some(([re]) => re.test(` ${w} `)));
     const by = Object.fromEntries(D.banks.map((b) => [b.n, b]));
     const alias = [];
     D.banks.forEach((b) => [b.n.toLowerCase(), b.t.toLowerCase(), ...(NICK[b.n] || [])].forEach((a) => alias.push([a, b.n])));
@@ -299,6 +306,10 @@ const AXBrain = (() => {
       if (/\b(your|our|the) group('?s)? banks\b/.test(q)) names = names.concat(Object.keys(D.health.banks));
       names = [...new Set(names)].filter((n) => by[n]);
       let k = measure(q);
+      if (/\bCAR\b/.test(text)) k = "car";
+      const odd = k === "car" ? [] : foreign(q);
+      // "Capital of Karnataka" is about the state, not Karnataka Bank
+      if (names.length && odd.length + (/\bcapital of\b/.test(q0) ? 1 : 0) && !k && PLACE.test(q0) && !/\b(banks?|shares?|stocks?|nse|invest\w*|buy|sell)\b/.test(q0) && names.every((n) => !by[n].t.toLowerCase().split(" ").some((t) => q0.includes(` ${t} `)))) return { wiki: text.trim(), keep: last };
       const kind = kindIn(q), first = (list) => list.find(([re]) => re.test(q0));
       const site = /\b(website|site|app|axiom|page|button|click|screen|menu|tab|download|install)\b/.test(q0);
 
@@ -333,7 +344,7 @@ const AXBrain = (() => {
       };
       const helped = (h) => h[1] === null ? wanted() || tour() : { html: fill(h[1]), go: h[2] ? [open(h[2])] : [], ask: ["How do I use this website?", "Which bank is the safest?"] };
       const fact = first(FACTS), told = (f) => ({ html: fill(f[1]), go: f[2] ? [open(f[2])] : [], ask: START.slice(0, 2) });
-      if (help && !names.length && (site || (how && !fact))) return out(helped(help));
+      if (help && !names.length && (site || (how && !fact && !odd.length))) return out(helped(help));
 
       // One or more banks
       if (names.length) {
@@ -348,10 +359,10 @@ const AXBrain = (() => {
         }
         if (/results?|quarter|ex-?dividend|earnings date/.test(q0) && !k) return out({ html: `The next results and dividend dates for <b>${esc(b.n)}</b> are on its profile page, when Yahoo Finance has them.`, go: [profile(b.n)] });
         if (/ifsc|customer care|helpline|toll ?free|branch|net ?banking|login|atm\b|open (an )?account|credit card|(home|car|personal|education) loan|kyc/.test(q0)) return out({ html: `That is a question for <b>${esc(b.n)}</b> itself: please use its official website or app. AXIOM covers the bank's shares and finances, not its accounts or services. Never share your PIN, OTP or password with anyone, including a chatbot.`, go: [profile(b.n)] });
-        if (/\b(ceo|md|chairman|chairperson|founder|founded|head ?quarters?|head office|owner|owns|employees|established|started|based)\b/.test(q0)) return { wiki: b.n, exact: true, keep: { banks: names } };
-        if (k) return out(oneMeasure(b, k));
-        if (q.trim().split(" ").filter((w) => !/^(bank|banks|the|of|in|a|an|about|tell|me|what|is|how|show|give|details?|info(rmation)?|on|for|share|shares|stock|stocks|ltd|limited|please|explain|analysis|analyse|analyze|profile|and|i|want|to|know|doing|which|who|kind|type|good|overview|summary|does|do|with|compare|check|more|can|you|its|it)$/.test(w) && w).length >= 3) {
-          return out({ ...about(b), html: `I'm not sure about that part, but here is what I have.<br>${about(b).html}` });
+        if (/\b(ceo|md|chairman|chairperson|founder|founded|head ?quarters?|head office|owner|owns|employees|established|started|based)\b/.test(q0)) return { wiki: b.n, facts: about(b).html, keep: { banks: names } };
+        if (k) return out({ ...oneMeasure(b, k), open: odd.length >= 2 });
+        if (odd.length || q.trim().split(" ").filter((w) => !/^(bank|banks|the|of|in|a|an|about|tell|me|what|is|how|show|give|details?|info(rmation)?|on|for|share|shares|stock|stocks|ltd|limited|please|explain|analysis|analyse|analyze|profile|and|i|want|to|know|doing|which|who|kind|type|good|overview|summary|does|do|with|compare|check|more|can|you|its|it)$/.test(w) && w).length >= 3) {
+          return out({ ...about(b), html: `I'm not sure about that part, but here is what I have.<br>${about(b).html}`, facts: about(b).html, open: true });
         }
         return out(about(b));
       }
@@ -373,12 +384,14 @@ const AXBrain = (() => {
       }
       if (/\b(cheap(est)?|undervalued|expensive|overvalued)\b/.test(q0) && (!k || k === "p")) k = "pb";
       const bankish = /\bbanks?\b|\bshares?\b|\bstocks?\b|gainers?|losers?/.test(q0) || kind;
+      if (odd.length && !bankish && !fact && !site) return { wiki: text.trim(), keep: last };  // another subject
       if (k && k !== "p" && k !== "range" && ranks && (bankish || !/^ (what is|what are|explain|define)\b/.test(q0))) { const a = ranking(q0, k, kind, count); if (a) return out(a); }
-      if (/tell me .*(tip|buy)|which .*(buy|invest)|what (should|to) .*(buy|invest)|\bbest\b.*\b(banks?|stocks?|shares?|invest\w*)\b|good banks?|recommend|suggest.*(banks?|stocks?|shares?)|\b(top|strongest) (\d+ )?(\w+ )?banks?\b/.test(q0)) return out(best(q0, kind));
+      if (!/\b(phone|mobile|laptop|bike|house|flat|gold|insurance)\b/.test(q0) && /tell me .*(tip|buy)|which .*(buy|invest)|what (should|to) .*(buy|invest)|\bbest\b.*\b(banks?|stocks?|shares?|invest\w*)\b|good banks?|recommend|suggest.*(banks?|stocks?|shares?)|\b(top|strongest) (\d+ )?(\w+ )?banks?\b/.test(q0)) return out(best(q0, kind));
       if (amount >= 500 && /invest|put|split|allocate|spend|have/.test(q0)) return out({ html: `With ${inr(amount)}, open the <b>Invest Planner</b>: type the amount, choose how many banks and how to split it, and it gives you a list of shares to consider. Keep money you may need soon out of shares.`, go: [open("views/planner.py")], ask: ["What is a SIP?", "Which bank is the safest?"] });
-      if (fact) return out(told(fact));
+      if (fact) return out({ ...told(fact), open: odd.length >= 2 || /\b(19|20)\d\d\b/.test(q0) });
       if (help) return out(helped(help));
 
+      if (odd.length && k !== "p" && /\b(share|stock)s?\b/.test(q0) && /\b(buy|sell|target|invest in)\b/.test(q0)) return out({ ...other(text), open: true });
       if (k === "p" || (/\b(share|stock)s?\b/.test(q0) && /\b(price|buy|sell|target|quote|invest in)\b/.test(q0))) return out(other(text));
 
       // What a word means: the app's measures first, then its models, trading rules and pages
@@ -392,7 +405,7 @@ const AXBrain = (() => {
       const rule = D.rules.find((r) => flat(words) && (flat(r.t) === flat(words) || flat(r.t).startsWith(flat(words)) && words.length > 2));
       if (rule) return out({ html: `<b>${esc(rule.t)}</b> (trading rule): ${esc(rule.x)}`, go: [open("views/algo.py")] });
       if (k) { const only = q.trim().split(" ").length <= 9 || /^ (what|explain|define|meaning)/.test(q0); if (only) return out(define(k)); }
-      if (/\bbanks?\b/.test(q0) && ranks && asks && !/world|usa|america|history|invent/.test(q0)) return out(best(q0, kind));
+      if (/\bbanks?\b/.test(q0) && ranks && asks && !/world|usa|america|history|invent/.test(q0)) return out({ ...best(q0, kind), open: odd.length >= 1 });
       const key = words.split(" ").filter((w) => w.length > 3);
       const page = key.length && key.length <= 4 && D.pages.find((p) => key.some((w) => p.t.toLowerCase().split(/\W+/).includes(w) || (site || how) && ` ${p.k} `.includes(` ${w} `)));
       if (page) return out({ html: `<b>${esc(page.t)}</b>: ${esc(page.x)}`, go: [open(page.p)] });

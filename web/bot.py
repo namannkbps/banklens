@@ -2,7 +2,8 @@
 
 Python gathers the figures and explanations the app already uses; web/bot_brain.js works out the answers in the
 visitor's own browser (so a slow model page never holds up a reply), and web/bot.js and bot.css draw the bot and its
-chat window. Questions outside banking are looked up on Wikipedia by the browser. No account or key is needed."""
+chat window. Questions it cannot answer that way go to an AI (web/ai.py) when the app has a key for one, and otherwise
+are looked up on Wikipedia by the browser."""
 import re
 from pathlib import Path
 
@@ -13,7 +14,7 @@ import core
 import fundamentals
 import plan
 import ui
-from web import landing
+from web import ai, landing
 
 HERE = Path(__file__).parent
 FILES = ("bot.css", "bot_brain.js", "bot.js")
@@ -91,12 +92,29 @@ def show():
         data = payload()
     except Exception:
         return
-    stamp = tuple((HERE / f).stat().st_mtime for f in FILES)
     with st.container(key="axbot"):
-        _component(stamp)(key="axbot_box", data=data, on_go_change=_go)
+        _chat(data)
+
+
+@st.fragment  # a question to the AI reruns only this part, never the page
+def _chat(data):
+    asked = st.session_state.pop("_ax_question", None)
+    if asked:
+        past = [(m.get("role"), m.get("text")) for m in asked.get("past") or [] if isinstance(m, dict)]
+        st.session_state["_ax_reply"] = {"id": asked.get("id"), **ai.ask(asked.get("q"), past, asked.get("facts"))}
+    stamp = tuple((HERE / f).stat().st_mtime for f in FILES)
+    _component(stamp)(key="axbot_box", data={**data, "ai": ai.ready(), "reply": st.session_state.get("_ax_reply")},
+                      on_go_change=_go, on_question_change=_question)
     go = st.session_state.pop("_bot_go", None)
     if go:
         st.switch_page(go)
+
+
+def _question():
+    """A question for the AI. It is answered in _chat, straight after this."""
+    asked = (st.session_state.get("axbot_box") or {}).get("question")
+    if isinstance(asked, dict):
+        st.session_state["_ax_question"] = dict(asked)
 
 
 def _go():

@@ -7,6 +7,10 @@ export default function (component) {
   const S = (window.__axBot = window.__axBot || {});
   S.send = setTriggerValue;
   S.brain = AXBrain.make(D);
+  S.ai = !!D.ai; S.wait = S.wait || {};
+  if (D.reply && S.wait[D.reply.id]) { S.wait[D.reply.id](D.reply); delete S.wait[D.reply.id]; }
+  S.fine = () => { const f = S.box && S.box.querySelector(".ax-fine"); if (f) f.textContent = S.ai ? "For learning, not investment advice. Open questions go to an AI service, which can be wrong: don't share personal details." : "For learning, not investment advice. Topics I don't know are looked up on Wikipedia."; };
+  S.fine();
   if (S.box && document.body.contains(S.box)) return;
   document.getElementById("ax-bot")?.remove();
 
@@ -32,11 +36,11 @@ export default function (component) {
       <div class="ax-log" role="log" aria-live="polite"></div>
       <form><input maxlength="300" placeholder="Ask me anything" aria-label="Your question" autocomplete="off" enterkeyhint="send">
         <button class="ax-send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>
-      <div class="ax-fine">For learning, not investment advice. Topics I don't know are looked up on Wikipedia.</div></div>
+      <div class="ax-fine"></div></div>
     <button class="ax-say">Hi! Need help? Ask me anything about banks or this site.</button>
     <button class="ax-face" aria-label="Open the helper chat" aria-expanded="false" title="Ask Axi">${FACE}</button>`;
   document.body.appendChild(box);
-  S.box = box;
+  S.box = box; S.fine();
   const $ = (s) => box.querySelector(s), log = $(".ax-log"), input = $("input"), say = $(".ax-say"), face = $(".ax-face");
   let chat = keep("axiom_chat") || [], last = keep("axiom_chat_last") || {}, busy = false;
 
@@ -57,6 +61,25 @@ export default function (component) {
   const greet = () => { chat = [{ html: "Hi! I'm <b>Axi</b>. Ask me about any listed Indian bank, a money term, or how to use this website.", ask: S.brain.START }]; last = {}; save(); };
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   const get = async (url) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 8000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(t); } };
+  // An open question goes to the AI through the app's server, which holds the key. No answer in time: carry on without it
+  const plain = (h) => { const d = new DOMParser().parseFromString(String(h).replace(/<\/(tr|li|p)>|<br>/g, "; "), "text/html"); return d.body.textContent.replace(/\s+/g, " ").trim().slice(0, 1200); };
+  const askAI = (q, facts) => new Promise((done) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const past = chat.slice(0, -1).slice(-4).map((m) => m.me ? { role: "user", text: m.me } : { role: "assistant", text: plain(m.html).slice(0, 400) });
+    S.wait[id] = done; setTimeout(() => { delete S.wait[id]; done(null); }, 30000);
+    S.send("question", { id, q, past, facts: facts ? plain(facts) : "" });
+  });
+  const pretty = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|\n)#+ +(.+)/g, "$1<b>$2</b>").split(/\n{2,}/).map((p) => {
+    const lines = p.split("\n"), list = lines.filter((l) => /^\s*([-*•]|\d+\.) +/.test(l)), rest = lines.filter((l) => !list.includes(l));
+    return (rest.length ? rest.join("<br>") : "") + (list.length ? `<ul>${list.map((l) => `<li>${l.replace(/^\s*([-*•]|\d+\.) +/, "")}</li>`).join("")}</ul>` : "");
+  }).join("<br><br>").replace(/<\/ul><br><br>/g, "</ul>").replace(/<br><br><ul>/g, "<ul>");
+  const solve = async (a) => {
+    if (S.ai && (a.wiki || a.open)) {
+      const r = await askAI(chat[chat.length - 1].me, a.facts || (a.open && a.html));
+      if (r && r.text) return { html: `${pretty(r.text)}<br><small>Answered by AI (${esc(r.by)}). It can be wrong, so check anything important.</small>`, go: a.go && a.go.filter((g) => !g.url) };
+    }
+    return a.wiki ? AXBrain.wiki(a.wiki, get) : a;
+  };
   const ask = async (text) => {
     text = text.trim();
     if (!text || busy) return;
@@ -65,7 +88,7 @@ export default function (component) {
     try {
       a = S.brain.answer(text, last);
       if (a.keep) last = a.keep;
-      [a] = await Promise.all([a.wiki ? AXBrain.wiki(a.wiki, get) : a, pause(420)]);
+      [a] = await Promise.all([solve(a), pause(420)]);
     } catch (e) { a = { html: "Sorry, I tripped over that one. Could you ask it another way?", ask: S.brain.START }; }
     busy = false; chat.push({ html: a.html, go: a.go, ask: a.ask }); save(); draw();
   };
