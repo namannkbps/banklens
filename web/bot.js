@@ -31,7 +31,7 @@ export default function (component) {
   box.id = "ax-bot";
   if (/\.streamlit\.app$/.test(location.hostname)) box.classList.add("hosted");
   box.innerHTML = `<div class="ax-win" role="dialog" aria-label="Chat with Axi">
-      <div class="ax-top"><div><b>Axi</b><span>Banks, money terms and how to use AXIOM</span></div>
+      <div class="ax-top"><div><b>Axi</b></div>
         <button class="ax-new" title="Clear this chat">Clear</button><button class="ax-x" aria-label="Close chat">×</button></div>
       <div class="ax-log" role="log" aria-live="polite"></div>
       <form><input maxlength="300" placeholder="Ask me anything" aria-label="Your question" autocomplete="off" enterkeyhint="send">

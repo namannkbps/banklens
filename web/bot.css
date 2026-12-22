@@ -39,7 +39,6 @@
 #ax-bot .ax-top {display: flex; align-items: center; gap: 10px; padding: 13px 12px 13px 16px; border-bottom: 1px solid var(--line); background: rgba(139,147,255,.09)}
 #ax-bot .ax-top div {flex: 1; min-width: 0}
 #ax-bot .ax-top b {display: block; font-size: 1rem; line-height: 1.25}
-#ax-bot .ax-top span {font-size: .78rem; color: var(--mute)}
 #ax-bot .ax-top button {display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 9px; border: 0; border-radius: 10px; background: none; color: var(--mute); font-size: .8rem}
 #ax-bot .ax-top button:hover {background: rgba(255,255,255,.08); color: #fff}
 #ax-bot .ax-top .ax-x {font-size: 1.5rem; line-height: 1; padding: 0}
