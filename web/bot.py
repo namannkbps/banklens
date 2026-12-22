@@ -101,7 +101,7 @@ def _chat(data):
     asked = st.session_state.pop("_ax_question", None)
     if asked:
         past = [(m.get("role"), m.get("text")) for m in asked.get("past") or [] if isinstance(m, dict)]
-        st.session_state["_ax_reply"] = {"id": asked.get("id"), **ai.ask(asked.get("q"), past, asked.get("facts"))}
+        st.session_state["_ax_reply"] = {"id": asked.get("id"), **ai.ask(asked.get("q"), past, asked.get("facts"), asked.get("wiki"))}
     stamp = tuple((HERE / f).stat().st_mtime for f in FILES)
     _component(stamp)(key="axbot_box", data={**data, "ai": ai.ready(), "reply": st.session_state.get("_ax_reply")},
                       on_go_change=_go, on_question_change=_question)

@@ -359,10 +359,10 @@ const AXBrain = (() => {
         }
         if (/results?|quarter|ex-?dividend|earnings date/.test(q0) && !k) return out({ html: `The next results and dividend dates for <b>${esc(b.n)}</b> are on its profile page, when Yahoo Finance has them.`, go: [profile(b.n)] });
         if (/ifsc|customer care|helpline|toll ?free|branch|net ?banking|login|atm\b|open (an )?account|credit card|(home|car|personal|education) loan|kyc/.test(q0)) return out({ html: `That is a question for <b>${esc(b.n)}</b> itself: please use its official website or app. AXIOM covers the bank's shares and finances, not its accounts or services. Never share your PIN, OTP or password with anyone, including a chatbot.`, go: [profile(b.n)] });
-        if (/\b(ceo|md|chairman|chairperson|founder|founded|head ?quarters?|head office|owner|owns|employees|established|started|based)\b/.test(q0)) return { wiki: b.n, facts: about(b).html, keep: { banks: names } };
-        if (k) return out({ ...oneMeasure(b, k), open: odd.length >= 2 });
+        if (/\b(ceo|md|chairman|chairperson|founder|founded|head ?quarters?|head office|owner|owns|employees|established|started|based)\b/.test(q0)) return { wiki: b.n, src: b.n, facts: about(b).html, keep: { banks: names } };
+        if (k) return out({ ...oneMeasure(b, k), src: b.n, open: odd.length >= 2 });
         if (odd.length || q.trim().split(" ").filter((w) => !/^(bank|banks|the|of|in|a|an|about|tell|me|what|is|how|show|give|details?|info(rmation)?|on|for|share|shares|stock|stocks|ltd|limited|please|explain|analysis|analyse|analyze|profile|and|i|want|to|know|doing|which|who|kind|type|good|overview|summary|does|do|with|compare|check|more|can|you|its|it)$/.test(w) && w).length >= 3) {
-          return out({ ...about(b), html: `I'm not sure about that part, but here is what I have.<br>${about(b).html}`, facts: about(b).html, open: true });
+          return out({ ...about(b), html: `I'm not sure about that part, but here is what I have.<br>${about(b).html}`, facts: about(b).html, src: b.n, open: true });
         }
         return out(about(b));
       }
@@ -429,6 +429,35 @@ const AXBrain = (() => {
       return { html: `${titled.length ? "" : "That's outside what I know, so here is the closest Wikipedia article.<br><br>"}<b>${esc(x.title)}</b>: ${esc(short)}<br><small>From Wikipedia. It may not answer your exact question.</small>`, go: list.slice(0, 3).map((p) => ({ label: p === x ? "Read more" : p.title, url: p.fullurl })) };
     } catch (e) { return { ...none, html: "I couldn't look that up just now (no connection to Wikipedia). I can still answer questions on banks, money terms and this website." }; }
   }
-  return { make, wiki, topic, esc };
+
+  // Text for the AI to answer from: the parts of the best Wikipedia articles that match the question, and their fact boxes.
+  // One request per question, because Wikipedia limits how many a visitor can make
+  const API = "https://en.wikipedia.org/w/api.php?origin=*&format=json&action=query&redirects=1&";
+  const BOX = /^(key_people|founders?|founded|foundation|established|formation|hq_location|headquarters|location|num_employees|owners?|capital_?type|seat|parent|incumbent|incumbentsince|leader_name\d?|leader_title\d?|capital|largest_city|population\w*|currency|area_km2|winners?|champions?|author|director|inventor|birth_date|death_date|office|term_start|ceo|chairman|president|captain|coach|released?|height|length|predecessors?|successor|merged_into|fate)$/;
+  const flatten = (s) => {
+    s = s.replace(/<!--[\s\S]*?-->/g, "").replace(/<ref[^>]*\/>/gi, "").replace(/<ref[\s\S]*?<\/ref>/gi, "").replace(/\[\[(?:File|Image):[^\]]*\]\]/gi, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1");
+    for (let i = 0; i < 5 && /\{\{/.test(s); i++) s = s.replace(/\{\{([^{}]*)\}\}/g, (_, x) => { const p = x.split("|"); return p.length < 2 ? "" : p.slice(1).filter((y) => !/^\s*(df|mf|class|style|\w+_style)\s*=/.test(y)).map((y) => y.trim()).join(", "); });
+    return s;
+  };
+  const unwiki = (s) => {
+    return s.replace(/<br\s*\/?>/gi, ", ").replace(/<[^>]+>/g, "").replace(/'{2,}/g, "").replace(/&nbsp;/g, " ").replace(/[\s*]+/g, " ").replace(/(, )+/g, ", ").replace(/^[, ]+|[, ]+$/g, "").trim();
+  };
+  const box = (raw) => { const at = raw.search(/\{\{\s*infobox/i); if (at < 0) return ""; return flatten(raw.slice(at + 2)).split(/\n\s*\|\s*(?=[\w ]+=)/).slice(1).map((l) => { const i = l.indexOf("="), k = l.slice(0, i).trim().toLowerCase(); if (!BOX.test(k) || /^population_?(as_of|demonym|density|blank|rural|urban|footnotes|rank|est)/.test(k)) return ""; const v = unwiki(l.slice(i + 1).split(/\n\}\}/)[0]); return v ? `${k.replace(/_/g, " ")}: ${v.slice(0, 220)}` : ""; }).filter(Boolean).join("; ").slice(0, 800); };
+  const STOP = new Set("what who when where which why how the and for are was were has have had did does can could would should its with from that this about into than then them they their tell explain please between much many bank banks india indian".split(" "));
+  async function sources(text, get, title) {
+    try {
+      const from = title ? "titles=" + encodeURIComponent(title) : "generator=search&gsrlimit=2&gsrsearch=" + encodeURIComponent(topic(text).replace(/^(capital|population|currency|area)( city)? (of|in) (the )?/i, ""));
+      const found = Object.values(((await get(API + "prop=revisions&rvprop=content&rvslots=main&" + from)).query || {}).pages || {}).filter((x) => x.revisions).sort((a, b) => (a.index || 0) - (b.index || 0));
+      const words = [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)))].map((w) => w.replace(/(ers?|ing|ed|s)$/, "")).filter((w) => w.length > 2);
+      const got = found.map((page) => {
+        const raw = page.revisions[0].slots.main["*"] || "", start = raw.search(/\n'{3}/);
+        const paras = flatten(raw.slice(Math.max(start, 0)).replace(/\{\|[\s\S]*?\n\|\}/g, "")).split(/\n+/).filter((x) => !/^\s*([=|!{}]|\[\[(File|Image|Category):)/i.test(x)).map(unwiki).filter((x) => x.length > 60 && !/\]\]$/.test(x) && (x.match(/ = /g) || []).length < 3);
+        const best = paras.slice(1).map((x, i) => [words.filter((w) => x.toLowerCase().includes(w)).length, -i, x]).filter(([n]) => n).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, title ? 4 : 2).map(([, , x]) => x.slice(0, 560));
+        return `[${page.title}] ${[box(raw), (paras[0] || "").slice(0, 450), ...best].filter(Boolean).join(" / ")}`.slice(0, title ? 3000 : 1500);
+      });
+      return got.join("\n").slice(0, 3000);
+    } catch (e) { return ""; }
+  }
+  return { make, wiki, sources, topic, esc };
 })();
 if (typeof module !== "undefined") module.exports = AXBrain;

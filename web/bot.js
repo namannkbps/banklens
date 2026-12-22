@@ -63,11 +63,11 @@ export default function (component) {
   const get = async (url) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 8000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(t); } };
   // An open question goes to the AI through the app's server, which holds the key. No answer in time: carry on without it
   const plain = (h) => { const d = new DOMParser().parseFromString(String(h).replace(/<\/(tr|li|p)>|<br>/g, "; "), "text/html"); return d.body.textContent.replace(/\s+/g, " ").trim().slice(0, 1200); };
-  const askAI = (q, facts) => new Promise((done) => {
+  const askAI = (q, facts, wiki) => new Promise((done) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const past = chat.slice(0, -1).slice(-4).map((m) => m.me ? { role: "user", text: m.me } : { role: "assistant", text: plain(m.html).slice(0, 400) });
     S.wait[id] = done; setTimeout(() => { delete S.wait[id]; done(null); }, 30000);
-    S.send("question", { id, q, past, facts: facts ? plain(facts) : "" });
+    S.send("question", { id, q, past, facts: facts ? plain(facts) : "", wiki });
   });
   const pretty = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|\n)#+ +(.+)/g, "$1<b>$2</b>").split(/\n{2,}/).map((p) => {
     const lines = p.split("\n"), list = lines.filter((l) => /^\s*([-*•]|\d+\.) +/.test(l)), rest = lines.filter((l) => !list.includes(l));
@@ -75,8 +75,9 @@ export default function (component) {
   }).join("<br><br>").replace(/<\/ul><br><br>/g, "</ul>").replace(/<br><br><ul>/g, "<ul>");
   const solve = async (a) => {
     if (S.ai && (a.wiki || a.open)) {
-      const r = await askAI(chat[chat.length - 1].me, a.facts || (a.open && a.html));
-      if (r && r.text) return { html: `${pretty(r.text)}<br><small>Answered by AI (${esc(r.by)}). It can be wrong, so check anything important.</small>`, go: a.go && a.go.filter((g) => !g.url) };
+      const q = chat[chat.length - 1].me, src = await AXBrain.sources(q, get, a.src);
+      const r = await askAI(q, a.facts || (a.open && a.html), src);
+      if (r && r.text) return { html: `${pretty(r.text)}<br><small>Answered by AI (${esc(r.by)})${src ? ", with help from Wikipedia" : ""}. It can be wrong, so check anything important.</small>`, go: a.go && a.go.filter((g) => !g.url) };
     }
     return a.wiki ? AXBrain.wiki(a.wiki, get) : a;
   };
