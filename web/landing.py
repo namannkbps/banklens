@@ -1,4 +1,5 @@
 """The landing page: a custom website (HTML, CSS and JavaScript in this folder) fed with live numbers from Python."""
+import base64
 import json
 import re
 import pathlib
@@ -169,9 +170,15 @@ def _team():
     """Who made the app, from data/team.json (edit that file to change names or contact links)."""
     path = pathlib.Path(__file__).resolve().parent.parent / "data" / "team.json"
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        team = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"members": []}
+    try:
+        logo = (path.parent.parent / "web" / "nmims.png").read_bytes()
+        team["logo"] = "data:image/png;base64," + base64.b64encode(logo).decode()
+    except OSError:
+        pass
+    return team
 
 
 # Other words people may type for each page (the search also reads each page's title and description)

@@ -141,11 +141,17 @@ export default function (component) {
     let navEnd = 0;
     document.querySelectorAll('[data-testid="stTopNavLink"], [data-testid="stTopNavSection"], [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"]')
       .forEach((el) => { const r = el.getBoundingClientRect(); if (r.width && r.top >= h.top - 5 && r.bottom <= h.bottom + 5) navEnd = Math.max(navEnd, r.right); });
-    const room = innerWidth - right - navEnd - 20 - 96;  // 96: the Share button
+    // The menu does not know about these boxes, so tell it where to stop. What does not fit goes into its own "more" list
+    const nav = document.querySelector('[data-testid="stTopNav"]'), more = nav && nav.querySelector(".rc-overflow-item-rest");
+    if (nav && navEnd && !(more && more.getBoundingClientRect().width && getComputedStyle(more).opacity !== "0")) S.navFull = navEnd + 6;
+    if (nav) navEnd = S.navFull || 926;
+    const room = innerWidth - right - navEnd - 14 - 96;  // 96: the Share button
     box.style.right = right + "px";
     box.style.top = (h.top + (h.height - 36) / 2) + "px";
-    box.classList.toggle("tight", room < 190 || innerWidth <= 640);
-    box.style.setProperty("--w", Math.max(190, Math.min(300, room)) + "px");
+    const tight = room < 170 || innerWidth <= 640;
+    box.classList.toggle("tight", tight);
+    if (nav) nav.style.maxWidth = (tight ? innerWidth - right - 80 - 14 : navEnd + 4) + "px";
+    box.style.setProperty("--w", Math.max(170, Math.min(300, room)) + "px");
   };
   window.addEventListener("resize", S.place);
   let resized;

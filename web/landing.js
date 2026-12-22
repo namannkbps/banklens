@@ -189,7 +189,8 @@ export default function (component) {
         <div class="tinfo"><b>${esc(m.name)}</b>${id}</div>${links ? `<div class="tlinks">${links}</div>` : ""}${mails ? `<div class="tmails">${mails}</div>` : ""}</div>`;
     };
     return `<section class="team" id="ft-team"><div class="wrap">
-      <div class="thead" data-reveal><div class="kick">Made by</div><p>${esc(T.course || "")}</p></div>
+      <div class="thead" data-reveal><div class="kick">Made by</div>
+        <div class="tuni">${T.logo ? `<img src="${esc(T.logo)}" width="346" height="118" alt="SVKM's NMIMS, Bengaluru">` : ""}<p>${esc(T.course || "")}</p></div></div>
       <div class="tgrid" data-reveal>${people.map(card).join("")}</div>
       ${T.mentor ? `<div class="tmentor" data-reveal><span>${esc(T.mentor.role || "Mentor")}</span><b>${esc(T.mentor.name)}</b></div>` : ""}
     </div></section>`;

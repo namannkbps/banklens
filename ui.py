@@ -307,6 +307,11 @@ h1, h2, h3 {letter-spacing:-.035em}
 [data-testid="stMetric"]:hover {transform:translateY(-3px); box-shadow:0 18px 40px rgba(0,0,0,.35);
   border-color:rgba(139,147,255,.45) !important}
 [data-testid="stMetricValue"] {letter-spacing:-.03em}
+[data-testid="stMetric"] {container-type:inline-size}
+@container (max-width:175px) {[data-testid="stMetric"] > div {padding-left:0; padding-right:0}
+  [data-testid="stMetricValue"] {font-size:clamp(1.1rem, 25cqw, 2.25rem)}}
+@media (max-width:1180px) {.st-key-setup [data-testid="stPopover"] button {padding-left:8px; padding-right:8px}
+  .st-key-setup [data-testid="stPopover"] button p {font-size:.8rem}}
 [data-testid="stMetricLabel"] div, [data-testid="stMetricLabel"] p, [data-testid="stMetricDelta"] div,
   [data-testid="stMetricDelta"] p {white-space:normal !important; overflow:visible !important; text-overflow:clip !important}
 [data-testid="stMetricDelta"] {max-width:100%; height:auto !important}
