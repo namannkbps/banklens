@@ -130,14 +130,35 @@ def _safe(name):
         return None
 
 
+def _blank(row):
+    """Yahoo sometimes answers without the valuation figures, or without the accounts. Every bank has all of these."""
+    return row is None or row.get("ROE") is None or row.get("P/B") is None or row.get("NIM") is None
+
+
+def _fill(rows, banks):
+    """Fill banks Yahoo sent blank from the saved copy. When most are blank, refuse the lot, so the app uses the saved
+    copy and tries again soon."""
+    rows = {r["Bank"]: r for r in rows}
+    blank = [b for b in banks if _blank(rows.get(b))]
+    if len(blank) > len(banks) / 2:
+        raise RuntimeError("Yahoo Finance sent blank company figures")
+    saved = {r["Bank"]: r for r in load_snapshot()} if blank else {}
+    for bank in blank:
+        if bank not in saved:
+            continue
+        new, old = rows.get(bank, {}), saved[bank]
+        rows[bank] = {k: v if new.get(k) is None else new[k] for k, v in old.items() if k != "history"}
+        rows[bank]["history"] = {k: new.get("history", {}).get(k) or v for k, v in old["history"].items()}
+        rows[bank]["saved"] = True
+    return [rows[b] for b in banks if b in rows]
+
+
 def download(banks=None):
     """Figures for all banks at once (in parallel, about 10 seconds). Saves a copy for offline use."""
     banks = list(banks or core.BANKS)
     with ThreadPoolExecutor(max_workers=8) as pool:
         rows = [r for r in pool.map(_safe, banks) if r]
-    if len(rows) < len(banks) // 2:
-        raise RuntimeError("Yahoo Finance did not return company figures")
-    rows = _clean(rows)
+    rows = _fill(_clean(rows), banks)
     try:
         SNAPSHOT.write_text(json.dumps(rows), encoding="utf-8")
     except OSError:  # a read-only server still gets the live figures
@@ -162,7 +183,8 @@ def load_snapshot():
 
 def table(rows):
     """One row per bank with the screener columns, and the yearly history kept apart."""
-    frame = pd.DataFrame([{k: v for k, v in r.items() if k != "history"} for r in rows]).set_index("Bank")
+    frame = pd.DataFrame([{k: v for k, v in r.items() if k not in ("history", "saved")} for r in rows]).set_index("Bank")
     frame = frame.apply(pd.to_numeric, errors="coerce")
+    frame.attrs["saved"] = [r["Bank"] for r in rows if r.get("saved")]  # banks filled from the saved copy
     history = {r["Bank"]: r["history"] for r in rows}
     return frame, history

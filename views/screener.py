@@ -293,9 +293,9 @@ if shown.empty:
 with main:
     tiles = ui.grid(4, 4, 2)
     tiles[0].metric("Banks shown", len(shown), help=f"Out of {len(table)} listed banks.", border=True)
-    tiles[1].metric("Median P/B", f"{shown['P/B'].median():.2f}×", border=True, help="Half the banks shown are above, half below.")
-    tiles[2].metric("Median ROE", ui.pct(shown["ROE"].median()), border=True)
-    tiles[3].metric("Median NIM", ui.pct(shown["NIM"].median(), 2), border=True)
+    tiles[1].metric("Median P/B", f"{shown['P/B'].median():.2f}×" if shown["P/B"].notna().any() else "–", border=True, help="Half the banks shown are above, half below.")
+    tiles[2].metric("Median ROE", ui.pct(shown["ROE"].median()) if shown["ROE"].notna().any() else "–", border=True)
+    tiles[3].metric("Median NIM", ui.pct(shown["NIM"].median(), 2) if shown["NIM"].notna().any() else "–", border=True)
 
     # ---------------------------------------------------------------- the table
     st.subheader(f"{title_of_screen} ({len(shown)})")
@@ -396,9 +396,12 @@ with rank:
                            index=[c for c in COLS if c not in ("Rank", "Kind", "Last year", "Price")].index("ROE"))
     order = view[measure].dropna().sort_values(ascending=measure in LOWER_IS_BETTER)
     fmt = (lambda v: f"{v:.1f}%") if measure in PCT else (lambda v: f"{v:,.2f}")
-    ui.show(ui.bars(order.values, list(order.index), [KIND_COLOUR.get(groups.get(b), ui.GREY) for b in order.index],
-                    [fmt(v) for v in order], max(300, 24 * len(order) + 60)))
-    st.caption("Best first. Colours show the kind of bank: blue private, orange government, green small finance.")
+    if order.empty:
+        st.info(f"Yahoo Finance has no {measure} figure for the banks shown. Choose another measure, or show more banks.")
+    else:
+        ui.show(ui.bars(order.values, list(order.index), [KIND_COLOUR.get(groups.get(b), ui.GREY) for b in order.index],
+                        [fmt(v) for v in order], max(300, 24 * len(order) + 60)))
+        st.caption("Best first. Colours show the kind of bank: blue private, orange government, green small finance.")
 with years_tab:
     who = st.multiselect("Banks", list(table.index), default=[b for b in mine if b in history][:ui.FOCUS],
                          max_selections=ui.FOCUS, key="screen-history")
@@ -430,7 +433,8 @@ with st.expander("What the measures mean"):
   of deposits kept in current and savings accounts, the cheapest money a bank can get. **CAR** is the bank's own
   capital compared with its risky loans: its cushion against losses, which the RBI requires to be at least 11.5%
   (9% plus a 2.5% buffer).]
-- Company figures: {"live from Yahoo Finance" if figures_live else "a saved copy, because Yahoo Finance is not responding"}.
+- Company figures: {"live from Yahoo Finance" if figures_live else "a saved copy, because Yahoo Finance is not responding"}{
+    " (a saved copy for " + ", ".join(figures.attrs["saved"]) + ", which Yahoo sent blank)" if figures_live and figures.attrs.get("saved") else ""}.
 """)
 
 ui.next_step("views/screener.py")
